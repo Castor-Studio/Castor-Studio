@@ -18,6 +18,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         ObsSceneItem Item,
         bool IsMedia,
         bool ProvidesVideo,
+        bool IsText = false,
         bool IsImage = false)
     {
         // libobs knows a single crop: the operator's and the zoom's are added up in it. What the
@@ -292,6 +293,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                     item,
                     request is SourceAddRequest.Media,
                     request is not SourceAddRequest.Audio,
+                    request is SourceAddRequest.Text,
                     request is SourceAddRequest.Image));
                 source = null;
                 item = null;
@@ -348,6 +350,32 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             catch (Exception exception)
             {
                 return SourceRuntimeResult.Failure($"Renommage impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
+    public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+            if (!source.IsText)
+                return SourceRuntimeResult.Failure("Seules les sources texte se modifient ainsi.");
+
+            try
+            {
+                using var data = TextSourceObsSettings.Create(settings);
+                source.Source.Update(data);
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Mise à jour du texte impossible dans LibObs : {exception.Message}");
             }
         }
     }
@@ -2239,9 +2267,16 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             CreateMediaSourceSettings(media)),
         SourceAddRequest.Network network => ObsSource.CreateNetworkMediaSource(network.RequestedName,
             CreateNetworkMediaSourceSettings(network)),
+        SourceAddRequest.Text text => CreateTextSource(text),
         SourceAddRequest.Image image => CreateImageSource(image),
         _ => throw new NotSupportedException("Ce type de source n'est pas pris en charge.")
     };
+
+    private static ObsSource CreateTextSource(SourceAddRequest.Text text)
+    {
+        using var settings = TextSourceObsSettings.Create(text.Settings);
+        return ObsSource.Create(ObsKnownIds.Sources.TextGdiPlus, text.RequestedName, settings);
+    }
 
     // OBS's image source (image-source plugin). Unlike a media file, a missing image is not
     // refused: the source keeps its place and shows nothing until it is pointed at a file again.

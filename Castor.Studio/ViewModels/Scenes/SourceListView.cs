@@ -17,6 +17,7 @@ public enum SourceListFilter
     Video,
     Audio,
     Media,
+    Text,
     Image
 }
 
@@ -63,6 +64,7 @@ public static class SourceListView
         SourceListFilter.Video => source.Kind == SourceKind.Video,
         SourceListFilter.Audio => source.Kind == SourceKind.Audio,
         SourceListFilter.Media => source.Kind == SourceKind.Media,
+        SourceListFilter.Text => source.Kind == SourceKind.Text,
         SourceListFilter.Image => source.Kind == SourceKind.Image,
         _ => true
     };
@@ -73,6 +75,7 @@ public static class SourceListView
         SourceKind.Video => 0,
         SourceKind.Media => 1,
         SourceKind.Image => 2,
-        _ => 3
+        SourceKind.Text => 3,
+        _ => 4
     };
 }

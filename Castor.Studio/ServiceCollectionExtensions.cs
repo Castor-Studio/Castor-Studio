@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<VideoCanvasResolutionResolver>();
         services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
         services.AddSingleton<IThemeService, AvaloniaThemeService>();
+        services.AddSingleton<IFontCatalog, AvaloniaFontCatalog>();
         services.AddSingleton<IDockChromeService, AvaloniaDockChromeService>();
         services.AddSingleton<DockLayoutService>();
         services.AddSingleton<StatusMessageService>();
@@ -121,7 +122,8 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<SettingsService>(),
             provider.GetRequiredService<VideoCanvasResolutionResolver>(),
             provider.GetRequiredService<StatusMessageService>(),
-            SceneCollectionService.DefaultCollectionPath
+            SceneCollectionService.DefaultCollectionPath,
+            provider.GetRequiredService<IFontCatalog>()
         ));
 
         services.AddSingleton(provider => new MulticamViewModel(

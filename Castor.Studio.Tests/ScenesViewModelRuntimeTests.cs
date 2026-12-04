@@ -306,6 +306,109 @@ public sealed class ScenesViewModelRuntimeTests
     }
 
     [Fact]
+    public async Task Adding_a_text_source_sends_its_content_and_keeps_it_on_the_source()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime);
+        CreateScene(viewModel, "Scène");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Text("Titre", "Bonjour\nà tous"));
+
+        var request = Assert.IsType<SourceAddRequest.Text>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal("Bonjour\nà tous", request.Settings.Text);
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+        Assert.Equal("Titre", source.Name);
+        Assert.Equal(SourceKind.Text, source.Kind);
+        Assert.True(source.IsTextSource);
+        Assert.False(source.IsFileSource);
+        Assert.Equal("Texte", source.Type);
+        Assert.Equal(request.Settings, source.TextSettings);
+        // A scene holding only a text does not send black on air.
+        Assert.True(viewModel.SelectedScene.HasVideoSource);
+    }
+
+    [Fact]
+    public async Task Imported_text_source_is_recreated_with_its_style_and_reports_a_missing_font()
+    {
+        var style = TextSourceSettings.Default with { Text = "Score", FontFamily = "Police Absente", Bold = true };
+        var imported = new SceneDefinition
+        {
+            Name = "Match",
+            Sources = [new SourceDefinition { Name = "Titre", Origin = SourceOrigin.Text, Text = style }]
+        };
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), imported: [imported], sourceRuntime: sourceRuntime,
+            fonts: new FakeFontCatalog("Arial", "Segoe UI"));
+
+        await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+        var request = Assert.IsType<SourceAddRequest.Text>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal(style, request.Settings);
+        var source = Assert.Single(Assert.Single(viewModel.Scenes).Sources);
+        Assert.Equal(SourceKind.Text, source.Kind);
+        Assert.Equal(style, source.TextSettings);
+        // Still imported, but the operator is told why it looks different.
+        Assert.True(viewModel.SceneIoStatus.IsError);
+        Assert.Contains("Police Absente", viewModel.SceneIoStatus.Text);
+    }
+
+    [Fact]
+    public async Task Text_editor_applies_each_change_live_and_keeps_the_last_accepted_style_on_refusal()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime,
+            fonts: new FakeFontCatalog("Arial", "Segoe UI"));
+        CreateScene(viewModel, "Scène");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Text("Titre", "Bonjour"));
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+
+        viewModel.BeginEditTextSourceCommand.Execute(source);
+        var editor = Assert.IsType<TextSourceEditorViewModel>(viewModel.TextSourceEditor);
+        Assert.False(editor.IsFontMissing);
+
+        editor.Text = "Bonsoir";
+        editor.FontFamily = "Segoe UI";
+        editor.SetColorCommand.Execute("#F87171");
+
+        Assert.Equal(3, sourceRuntime.TextUpdates.Count);
+        Assert.Equal("Bonsoir", source.TextSettings!.Text);
+        Assert.Equal("Segoe UI", source.TextSettings.FontFamily);
+        Assert.Equal("#F87171", source.TextSettings.Color);
+
+        // A color being typed is not sent until it reads as one.
+        editor.Color = "#F87";
+        Assert.Equal(3, sourceRuntime.TextUpdates.Count);
+        Assert.NotEqual("", editor.Error);
+        editor.Color = "#F87171";
+        Assert.Equal("", editor.Error);
+
+        sourceRuntime.UpdateText = (_, _, _) => SourceRuntimeResult.Failure("refusé");
+        editor.Bold = true;
+        Assert.Equal("refusé", editor.Error);
+        Assert.False(source.TextSettings.Bold);
+
+        // The style is part of what gets saved.
+        Assert.Equal("Bonsoir", viewModel.SelectedScene.ToDefinition().Sources.Single().Text!.Text);
+
+        viewModel.RemoveSourceCommand.Execute(source);
+        Assert.Null(viewModel.TextSourceEditor);
+    }
+
+    [Fact]
+    public async Task Text_filter_shows_only_text_sources()
+    {
+        var viewModel = CreateViewModel(new FakeSceneRuntime());
+        CreateScene(viewModel, "Scène");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Text("Titre", "Bonjour"));
+        await AddVideoSourcesAsync(viewModel, "Caméra");
+
+        viewModel.ApplySourceListOptionCommand.Execute(
+            viewModel.SourceFilterOptions.Single(option => option.Filter == SourceListFilter.Text));
+
+        Assert.Equal(["Titre"], viewModel.DisplayedSources.Select(source => source.Name));
+    }
+
+    [Fact]
     public async Task Adding_multiple_video_sources_uses_native_names_and_keeps_every_item()
     {
         var sourceRuntime = new FakeSourceRuntime();
@@ -1199,7 +1302,8 @@ public sealed class ScenesViewModelRuntimeTests
         FakeTransferDialogService? transferDialog = null,
         FakeFilePicker? filePicker = null,
         FakeSceneCollection? sceneCollection = null,
-        string? savedScenesPath = null) =>
+        string? savedScenesPath = null,
+        IFontCatalog? fonts = null) =>
         new(
             workspace ?? new StudioWorkspaceViewModel(),
             previewRuntime ?? new UnavailableScenePreviewRuntime(),
@@ -1214,7 +1318,14 @@ public sealed class ScenesViewModelRuntimeTests
             new VideoCanvasResolutionResolver(
                 settingsService,
                 new TestResolutionProvider(new VideoCanvasResolution(1920, 1080))),
-            savedScenesPath: savedScenesPath);
+            savedScenesPath: savedScenesPath,
+            fonts: fonts);
+
+    private sealed class FakeFontCatalog(params string[] families) : IFontCatalog
+    {
+        public IReadOnlyList<string> Families { get; } = families;
+        public bool IsInstalled(string family) => Families.Contains(family, StringComparer.OrdinalIgnoreCase);
+    }
 
     private sealed class FakeSceneRuntime : ISceneRuntime
     {
@@ -1316,6 +1427,16 @@ public sealed class ScenesViewModelRuntimeTests
         {
             LoopValues.Add(loop);
             return SetLoop(sceneId, sourceId, loop);
+        }
+
+        public Func<Guid, Guid, TextSourceSettings, SourceRuntimeResult> UpdateText { get; set; } =
+            (_, _, _) => SourceRuntimeResult.Success();
+        public List<TextSourceSettings> TextUpdates { get; } = [];
+
+        public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings)
+        {
+            TextUpdates.Add(settings);
+            return UpdateText(sceneId, sourceId, settings);
         }
 
         public Func<Guid, Guid, string, bool, SourceRuntimeResult> UpdateImage { get; set; } =

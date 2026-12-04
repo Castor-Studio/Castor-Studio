@@ -16,6 +16,8 @@ public sealed class SourceDefinition
     public VideoCaptureKind? VideoCaptureKind { get; set; }
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
+    // What a text source shows and how. Null for every other kind of source.
+    public TextSourceSettings? Text { get; set; }
     // Images only: frees the picture from memory while the source is hidden, at the cost of
     // reading the file again when it shows.
     public bool UnloadWhenHidden { get; set; }

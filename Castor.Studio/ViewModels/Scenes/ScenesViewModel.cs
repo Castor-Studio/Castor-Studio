@@ -27,6 +27,7 @@ public partial class ScenesViewModel : ViewModelBase
     private readonly ISceneTransferDialogService _transferDialogService;
     private readonly SettingsService? _settingsService;
     private readonly VideoCanvasResolutionResolver _resolutionResolver;
+    private readonly IFontCatalog? _fonts;
     private readonly string? _savedScenesPath;
     // The scenes as last read from or written to _savedScenesPath, in the file's own format:
     // anything the file would not keep (selection, live state) is not a change worth saving.
@@ -65,6 +66,8 @@ public partial class ScenesViewModel : ViewModelBase
     private SceneItemViewModel? _observedSourcesScene;
     [ObservableProperty] private SourceItemViewModel? _sourceBeingRenamed;
     [ObservableProperty] private string _renameSourceName = "";
+    // The text source whose content and style are being edited, if any.
+    [ObservableProperty] private TextSourceEditorViewModel? _textSourceEditor;
 
     public IReadOnlyList<SourceListOption> SourceSortOptions { get; } =
     [
@@ -80,6 +83,7 @@ public partial class ScenesViewModel : ViewModelBase
         SourceListOption.ForFilter("Vidéo", SourceListFilter.Video),
         SourceListOption.ForFilter("Audio", SourceListFilter.Audio),
         SourceListOption.ForFilter("Média", SourceListFilter.Media),
+        SourceListOption.ForFilter("Texte", SourceListFilter.Text),
         SourceListOption.ForFilter("Image", SourceListFilter.Image)
     ];
 
@@ -181,10 +185,12 @@ public partial class ScenesViewModel : ViewModelBase
         SettingsService? settingsService = null,
         VideoCanvasResolutionResolver? resolutionResolver = null,
         StatusMessageService? messages = null,
-        string? savedScenesPath = null)
+        string? savedScenesPath = null,
+        IFontCatalog? fonts = null)
     {
         SceneIoStatus = (messages ?? new StatusMessageService()).Create();
         _savedScenesPath = savedScenesPath;
+        _fonts = fonts;
         _transferDialogService = transferDialogService;
         _workspace = workspace;
         _previewRuntime = previewRuntime;
@@ -320,6 +326,7 @@ public partial class ScenesViewModel : ViewModelBase
     private void ObserveSources(SceneItemViewModel? scene)
     {
         EndSourceRename();
+        TextSourceEditor = null;
         if (_observedSourcesScene != null)
             _observedSourcesScene.Sources.CollectionChanged -= OnSelectedSceneSourcesChanged;
         _observedSourcesScene = scene;
@@ -636,10 +643,18 @@ public partial class ScenesViewModel : ViewModelBase
             var firstSourceFailure = "";
             var layoutFailures = 0;
             var firstLayoutFailure = "";
+            var missingFonts = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
             var missingImages = 0;
             foreach (var definition in imported)
             {
                 var importedSources = NormalizeImportedSources(definition.Sources, ref skipped);
+                // The engine draws a missing font with a replacement: the source still loads, the
+                // operator is told why it looks different.
+                foreach (var font in importedSources
+                             .Select(source => source.Text?.FontFamily)
+                             .OfType<string>()
+                             .Where(font => _fonts?.Families.Count > 0 && !_fonts.IsInstalled(font)))
+                    missingFonts.Add(font);
                 definition.Sources = [];
 
                 var result = _sceneRuntime.CreateScene(definition.Id, definition.Name);
@@ -697,6 +712,8 @@ public partial class ScenesViewModel : ViewModelBase
             if (sourceFailures > 0) details.Add($"{sourceFailures} source(s) refusée(s) ({firstSourceFailure})");
             if (layoutFailures > 0)
                 details.Add($"{layoutFailures} source(s) non replacée(s) ({firstLayoutFailure})");
+            if (missingFonts.Count > 0)
+                details.Add($"police(s) absente(s) de cet ordinateur, remplacée(s) à l'affichage : {string.Join(", ", missingFonts)}");
             if (missingImages > 0)
                 details.Add($"{missingImages} image(s) introuvable(s), à choisir de nouveau depuis la liste des sources");
             // Anything left behind has to be read before it goes away: it stays like an error.
@@ -744,6 +761,9 @@ public partial class ScenesViewModel : ViewModelBase
                 break;
             case AddSourceResult.Network network:
                 AddNetworkCamera(SelectedScene, network.Name, network.Url);
+                break;
+            case AddSourceResult.Text text:
+                AddTextSource(SelectedScene, text.Name, text.Content);
                 break;
             case AddSourceResult.Image:
                 await AddImageSourceAsync();
@@ -796,6 +816,18 @@ public partial class ScenesViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void BeginEditTextSource(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsTextSource) return;
+
+        TextSourceEditor = new TextSourceEditorViewModel(_sourceRuntime, scene.Id, source, _fonts);
+    }
+
+    [RelayCommand]
+    private void EndEditTextSource() => TextSourceEditor = null;
+
+    [RelayCommand]
     private void RemoveSource(SourceItemViewModel source)
     {
         var scene = SelectedScene;
@@ -809,6 +841,7 @@ public partial class ScenesViewModel : ViewModelBase
         }
 
         scene.Sources.Remove(source);
+        if (TextSourceEditor?.Source == source) TextSourceEditor = null;
         SourceOperationStatus = SyncSourceOrder(scene);
     }
 
@@ -1092,11 +1125,27 @@ public partial class ScenesViewModel : ViewModelBase
         AddSource(scene, definition, new SourceAddRequest.Network(definition.Id, definition.Name, url));
     }
 
+    private void AddTextSource(SceneItemViewModel scene, string name, string content)
+    {
+        var settings = TextSourceSettings.Default with { Text = content };
+        var definition = new SourceDefinition
+        {
+            Name = name,
+            Kind = SourceKind.Text,
+            Color = "#fbbf24",
+            Origin = SourceOrigin.Text,
+            OriginLabel = "Texte",
+            Text = settings
+        };
+        AddSource(scene, definition, new SourceAddRequest.Text(definition.Id, definition.Name, settings));
+    }
+
     // A device that is not plugged in is still recreated, like OBS does: the source keeps its
     // place and its layout, and shows nothing while the device is missing.
     private static SourceAddRequest CreateImportRequest(SourceDefinition source) => source.Origin switch
     {
         SourceOrigin.Network => new SourceAddRequest.Network(source.Id, source.Name, source.OriginPath),
+        SourceOrigin.Text => new SourceAddRequest.Text(source.Id, source.Name, source.Text ?? TextSourceSettings.Default),
         SourceOrigin.File when source.Kind == SourceKind.Image =>
             new SourceAddRequest.Image(source.Id, source.Name, source.OriginPath, source.UnloadWhenHidden),
         SourceOrigin.HardwareVideo => new SourceAddRequest.Video(source.Id, source.Name, new CaptureSourceOption(
@@ -1167,6 +1216,14 @@ public partial class ScenesViewModel : ViewModelBase
                 !string.IsNullOrWhiteSpace(source.OriginPath))
             {
                 source.Kind = SourceKind.Audio;
+                normalized.Add(source);
+                continue;
+            }
+
+            if (source.Origin == SourceOrigin.Text)
+            {
+                source.Kind = SourceKind.Text;
+                source.Text = (source.Text ?? TextSourceSettings.Default).Normalized();
                 normalized.Add(source);
                 continue;
             }

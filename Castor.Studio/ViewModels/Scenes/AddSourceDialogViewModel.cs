@@ -12,6 +12,7 @@ public abstract record AddSourceResult
     public sealed record Video(CaptureSourceOption Option) : AddSourceResult;
     public sealed record Audio(AudioSourceOption Option) : AddSourceResult;
     public sealed record Media : AddSourceResult;
+    public sealed record Text(string Name, string Content) : AddSourceResult;
     public sealed record Image : AddSourceResult;
 
     public sealed record Network(string Name, string Url) : AddSourceResult
@@ -33,7 +34,8 @@ public enum AddSourceCategoryKind
     NetworkCameras,
     SystemAudio,
     Microphones,
-    Files
+    Files,
+    Text
 }
 
 public partial class AddSourceCategoryItem : ViewModelBase
@@ -81,7 +83,9 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private const string IconFolder = SourceIcons.Folder;
     private const string IconMovie = SourceIcons.Movie;
     private const string IconNetwork = SourceIcons.Network;
+    private const string IconText = SourceIcons.Text;
     private const string DefaultNetworkName = "Caméra RTMP";
+    private const string DefaultTextName = "Texte";
 
     private readonly ISourceRuntime _runtime;
     private readonly SceneItemViewModel? _scene;
@@ -107,15 +111,21 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private string _scanMessage = "";
     [ObservableProperty] private DiscoveredRtmpServer? _selectedServer;
+    [ObservableProperty] private string _textName = "";
+    [ObservableProperty] private string _textContent = TextSourceSettings.DefaultText;
     // What the last refresh could not list. It stays until dismissed or the next refresh.
     public StatusMessage CatalogMessage { get; }
 
     public bool IsNetworkCategory => SelectedCategory.Kind == AddSourceCategoryKind.NetworkCameras;
-    public bool IsListCategory => !IsNetworkCategory;
+    public bool IsTextCategory => SelectedCategory.Kind == AddSourceCategoryKind.Text;
+    public bool IsListCategory => !IsNetworkCategory && !IsTextCategory;
     public string NetworkNamePlaceholder => DefaultNetworkName;
+    public string TextNamePlaceholder => DefaultTextName;
     public bool CanScan => _discovery != null;
     public bool CanConfirm => _runtime.IsAvailable &&
-        (IsNetworkCategory ? NetworkUrl.Trim().Length > 0 : SelectedItem != null);
+        (IsNetworkCategory ? NetworkUrl.Trim().Length > 0 :
+         IsTextCategory ? TextContent.Trim().Length > 0 :
+         SelectedItem != null);
 
     public event Action<AddSourceResult?>? CloseRequested;
 
@@ -137,7 +147,8 @@ public partial class AddSourceDialogViewModel : ViewModelBase
             new(AddSourceCategoryKind.NetworkCameras, "Caméras RTMP", IconNetwork, false),
             new(AddSourceCategoryKind.SystemAudio, "Audio système", IconVolume),
             new(AddSourceCategoryKind.Microphones, "Micros", IconMic),
-            new(AddSourceCategoryKind.Files, "Fichiers", IconFolder, false)
+            new(AddSourceCategoryKind.Files, "Fichiers", IconFolder, false),
+            new(AddSourceCategoryKind.Text, "Texte", IconText, false)
         ];
         _fileEntries =
         [
@@ -170,6 +181,7 @@ public partial class AddSourceDialogViewModel : ViewModelBase
         SelectedItem = null;
         NetworkError = "";
         OnPropertyChanged(nameof(IsNetworkCategory));
+        OnPropertyChanged(nameof(IsTextCategory));
         OnPropertyChanged(nameof(IsListCategory));
         OnPropertyChanged(nameof(CanConfirm));
         RebuildVisibleItems();
@@ -177,6 +189,8 @@ public partial class AddSourceDialogViewModel : ViewModelBase
 
     partial void OnSearchTextChanged(string value) => RebuildVisibleItems();
     partial void OnSelectedItemChanged(AddSourceItem? value) => OnPropertyChanged(nameof(CanConfirm));
+
+    partial void OnTextContentChanged(string value) => OnPropertyChanged(nameof(CanConfirm));
 
     partial void OnNetworkUrlChanged(string value)
     {
@@ -261,7 +275,17 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private void Confirm()
     {
         if (IsNetworkCategory) ConfirmNetwork();
+        else if (IsTextCategory) ConfirmText();
         else if (SelectedItem != null) ConfirmItem(SelectedItem);
+    }
+
+    // The style comes after, from the source list: the dialog only asks for what to show.
+    private void ConfirmText()
+    {
+        if (!_runtime.IsAvailable || TextContent.Trim().Length == 0) return;
+
+        var name = TextName.Trim();
+        CloseRequested?.Invoke(new AddSourceResult.Text(name.Length > 0 ? name : DefaultTextName, TextContent));
     }
 
     public void ConfirmItem(AddSourceItem item)
