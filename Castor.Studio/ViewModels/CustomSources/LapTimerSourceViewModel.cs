@@ -53,7 +53,7 @@ public sealed partial class LapTimerSourceViewModel : CustomSourceViewModel
     private static readonly string[] SettingProperties =
     [
         nameof(Template), nameof(TemplateError), nameof(HasTemplateError), nameof(ShowsHours), nameof(ShowsMinutes),
-        nameof(ShowTenths), nameof(Lines), nameof(HasReferences)
+        nameof(ShowTenths), nameof(Lines)
     ];
 
     private static readonly string[] RunProperties =
@@ -163,7 +163,6 @@ public sealed partial class LapTimerSourceViewModel : CustomSourceViewModel
 
     public string ReferenceError => _referenceError;
     public bool HasReferenceError => _referenceError.Length > 0;
-    public bool HasReferences => _settings.References.Count > 0;
 
     public bool IsRunning => _phase == LapTimerPhase.Running;
 

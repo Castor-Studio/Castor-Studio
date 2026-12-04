@@ -232,7 +232,7 @@ public sealed class LapTimerSourceTests
 
         timer.ReferencesText = "";
         Assert.False(timer.HasReferenceError);
-        Assert.False(timer.HasReferences);
+        Assert.Empty(timer.Settings.References);
     }
 
     [Fact]

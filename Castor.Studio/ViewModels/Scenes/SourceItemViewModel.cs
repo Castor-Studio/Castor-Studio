@@ -110,7 +110,6 @@ public partial class SourceItemViewModel : ViewModelBase
     };
 
     public bool IsFileSource => Origin == SourceOrigin.File;
-    public bool IsTextSource => Kind == SourceKind.Text;
     public bool IsImageSource => Kind == SourceKind.Image;
 
     // A still image has nothing to play again: only media files loop.
@@ -166,7 +165,6 @@ public partial class SourceItemViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(IconPath));
-        OnPropertyChanged(nameof(IsTextSource));
         OnPropertyChanged(nameof(IsImageSource));
         OnPropertyChanged(nameof(IsLoopable));
         OnPropertyChanged(nameof(IsColorSource));

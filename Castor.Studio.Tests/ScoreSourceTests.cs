@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using CastorApplication.Models.Studio;
 using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Scenes;
-using CastorApplication.ViewModels.Studio;
 
 namespace Castor.Studio.Tests;
 
