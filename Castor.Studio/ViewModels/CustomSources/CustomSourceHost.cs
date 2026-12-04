@@ -157,7 +157,7 @@ public sealed class CustomSourceHost : IDisposable
     {
         var type = _catalog.Find(source.CustomSource!.Type)!;
         var settings = source.CustomSource.Settings?.DeepClone().AsObject();
-        var viewModel = type.Create(type, new CustomSourceContext(source, settings, _time));
+        var viewModel = type.Create(type, new CustomSourceContext(source, settings, _time, _workspace));
 
         if (_states.TryGetValue(source.Id, out var state))
         {
