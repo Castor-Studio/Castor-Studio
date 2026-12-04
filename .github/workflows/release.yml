@@ -93,7 +93,10 @@ jobs:
           "$hash  Castor-Studio-Setup-$env:VERSION.exe" |
             Out-File $checksumFile -Encoding ascii
 
+      # Short-lived and never fatal: the GitHub Release below uploads the same
+      # files from disk, so nothing depends on this artifact.
       - name: Upload artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: installer-${{ github.ref_name }}
@@ -101,6 +104,7 @@ jobs:
             artifacts/installer/Castor-Studio-Setup-${{ env.VERSION }}.exe
             artifacts/installer/Castor-Studio-Setup-${{ env.VERSION }}.exe.sha256
           if-no-files-found: error
+          retention-days: 3
 
       - name: Create GitHub Release
         shell: pwsh
