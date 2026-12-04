@@ -38,6 +38,7 @@
         <DataTemplate DataType="{x:Type docking:StreamControlsTool}"><studioViews:StreamControlsPaneView DataContext="{Binding Context}"/></DataTemplate>
         <!-- The controls of each custom source kind, inside its panel (CustomSourcePaneView). -->
         <DataTemplate DataType="{x:Type customVm:TimerSourceViewModel}"><studioViews:TimerSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:ScoreSourceViewModel}"><studioViews:ScoreSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:CustomSourceTool}"><studioViews:CustomSourcePaneView DataContext="{Binding Context}"/></DataTemplate>
     </Application.DataTemplates>
 

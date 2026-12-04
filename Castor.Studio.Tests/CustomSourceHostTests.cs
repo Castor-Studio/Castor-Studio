@@ -274,7 +274,7 @@ public sealed class CustomSourceHostTests
         Custom = new CustomSourceDefinition { Type = type, Settings = new JsonObject { ["prefix"] = prefix } }
     };
 
-    private static (StudioWorkspaceViewModel Workspace, SceneItemViewModel Scene) Workspace(params SourceDefinition[] sources)
+    internal static (StudioWorkspaceViewModel Workspace, SceneItemViewModel Scene) Workspace(params SourceDefinition[] sources)
     {
         var workspace = new StudioWorkspaceViewModel();
         var scene = new SceneItemViewModel(new SceneDefinition { Name = "Plateau", Sources = [.. sources] });
@@ -317,7 +317,7 @@ public sealed class CustomSourceHostTests
     }
 
     // Custom sources only ever update text: the rest of the engine is out of reach.
-    private sealed class TextRuntime : ISourceRuntime
+    internal sealed class TextRuntime : ISourceRuntime
     {
         public bool IsAvailable { get; set; } = true;
         public string UnavailableMessage => "moteur indisponible";
