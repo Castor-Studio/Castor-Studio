@@ -36,7 +36,7 @@ public sealed partial class TickerSourceViewModel : CustomSourceViewModel
     ];
 
     private static readonly string[] RotationProperties =
-        [nameof(IsPaused), nameof(PauseLabel), nameof(Status), nameof(HasNothingToShow), nameof(CanMove)];
+        [nameof(IsPaused), nameof(PauseLabel), nameof(Status), nameof(CanMove)];
 
     private TickerSettings _settings;
 
@@ -117,8 +117,6 @@ public sealed partial class TickerSourceViewModel : CustomSourceViewModel
 
     // Next and previous need somewhere else to go.
     public bool CanMove => Showable().Skip(1).Any();
-
-    public bool HasNothingToShow => _currentId == null;
 
     public string Status
     {

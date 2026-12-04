@@ -151,7 +151,6 @@ public sealed class TickerSourceTests
         ticker.Messages[0].RemoveCommand.Execute(null);
 
         Assert.Equal("", ticker.Format());
-        Assert.True(ticker.HasNothingToShow);
         Assert.Equal("Aucun message : rien n'est affiché.", ticker.Status);
 
         ticker.NewMessage = "Bienvenue";

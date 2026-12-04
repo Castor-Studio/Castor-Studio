@@ -35,7 +35,7 @@ public sealed partial class RoundsSourceViewModel : CustomSourceViewModel
     [
         nameof(IsNumbered), nameof(IsStaged), nameof(Template), nameof(TemplateError), nameof(HasTemplateError),
         nameof(ShowsTemplateError), nameof(Total), nameof(EndText), nameof(CanAdd),
-        nameof(Current), nameof(IsFinished), nameof(CanPrevious), nameof(CanNext), nameof(NextLabel), nameof(CanReset),
+        nameof(Current), nameof(CanPrevious), nameof(CanNext), nameof(NextLabel), nameof(CanReset),
         nameof(Status)
     ];
 
@@ -127,8 +127,6 @@ public sealed partial class RoundsSourceViewModel : CustomSourceViewModel
             if (value is { } round) Jump(() => _round = Math.Clamp((int)round, 1, _settings.Total));
         }
     }
-
-    public bool IsFinished => _finished;
 
     // Where the mode stands, from 0, and how many rounds or stages it goes through.
     private int Position => IsNumbered ? _round - 1 : Math.Max(StageIndex(), 0);
