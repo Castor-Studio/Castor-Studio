@@ -1,5 +1,6 @@
 using CastorApplication.Models.Studio;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Scenes;
 
 namespace Castor.Studio.Tests;
@@ -75,6 +76,27 @@ public sealed class AddSourceDialogViewModelTests
 
         viewModel.SearchText = "png";
         Assert.IsType<AddSourceResult.Image>(Assert.Single(viewModel.VisibleItems).FixedResult);
+    }
+
+    [Fact]
+    public void Custom_sources_get_a_category_of_their_own_once_there_is_one_to_offer()
+    {
+        var none = new AddSourceDialogViewModel(new FakeSourceRuntime(), null, customSources: new CustomSourceCatalog([]));
+        Assert.DoesNotContain(none.Categories, category => category.Kind == AddSourceCategoryKind.Custom);
+
+        var viewModel = new AddSourceDialogViewModel(new FakeSourceRuntime(), null, customSources: CounterSource.Catalog);
+        AddSourceResult? result = null;
+        viewModel.CloseRequested += closed => result = closed;
+
+        viewModel.SelectCategoryCommand.Execute(
+            viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Custom));
+        var counter = Assert.Single(viewModel.VisibleItems);
+        Assert.Equal("Compteur", counter.Title);
+        Assert.Equal("Compte ce qu'on lui dit", counter.Detail);
+        viewModel.SelectedItem = counter;
+        viewModel.ConfirmCommand.Execute(null);
+
+        Assert.Equal(new AddSourceResult.Custom(CounterSource.Key), result);
     }
 
     [Fact]

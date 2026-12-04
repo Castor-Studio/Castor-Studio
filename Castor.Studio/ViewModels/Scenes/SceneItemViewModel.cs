@@ -46,7 +46,7 @@ public partial class SceneItemViewModel : ViewModelBase
     // A scene with no image sends black on air: the Studio banner reports it.
     public bool HasVideoSource => Sources.Any(source =>
         source.Kind is SourceKind.Video or SourceKind.Media or SourceKind.Text or SourceKind.Image or
-            SourceKind.Color);
+            SourceKind.Color or SourceKind.Custom);
 
     public SceneDefinition ToDefinition() => new()
     {

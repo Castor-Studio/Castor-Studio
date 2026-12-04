@@ -41,15 +41,26 @@
 	<ScrollViewer MaxHeight="620" HorizontalScrollBarVisibility="Disabled">
 		<StackPanel Width="300" Spacing="6" Margin="4">
 			<TextBlock Text="{Binding Source.Name, StringFormat='TEXTE — {0}'}"
+                       IsVisible="{Binding CanEditContent}"
+                       FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"
+                       TextTrimming="CharacterEllipsis"/>
+			<TextBlock Text="{Binding Source.Name, StringFormat='STYLE — {0}'}"
+                       IsVisible="{Binding !CanEditContent}"
                        FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"
                        TextTrimming="CharacterEllipsis"/>
 			<Rectangle Height="1" Fill="{DynamicResource AppBorder2}"/>
 
-			<TextBlock Classes="section" Text="CONTENU"/>
-			<TextBox Classes="field"
-                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
-                     AcceptsReturn="True" TextWrapping="Wrap"
-                     MinHeight="70" MaxHeight="160" VerticalContentAlignment="Top"/>
+			<!-- A custom source computes its text: it is set from its panel on the Studio page -->
+			<StackPanel Spacing="6" IsVisible="{Binding CanEditContent}">
+				<TextBlock Classes="section" Text="CONTENU"/>
+				<TextBox Classes="field"
+                         Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         MinHeight="70" MaxHeight="160" VerticalContentAlignment="Top"/>
+			</StackPanel>
+			<TextBlock IsVisible="{Binding !CanEditContent}"
+                       TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource AppFg5}"
+                       Text="Le texte de cette source est calculé par Castor : il se règle depuis son panneau, sur la page Studio."/>
 
 			<TextBlock Classes="section" Text="POLICE"/>
 			<ComboBox ItemsSource="{Binding FontFamilies}"

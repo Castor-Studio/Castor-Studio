@@ -48,6 +48,9 @@ public partial class TextSourceEditorViewModel : ViewModelBase
     public SourceItemViewModel Source { get; }
     public IReadOnlyList<string> FontFamilies { get; }
 
+    // A custom source computes its own text: only its look is edited here.
+    public bool CanEditContent => !Source.IsCustomSource;
+
     public static IReadOnlyList<string> ColorPalette { get; } =
     [
         "#FFFFFF", "#000000", "#8888A0", "#F87171", "#FB923C", "#FBBF24", "#34D399", "#5B8DEF", "#A78BFA"
@@ -126,7 +129,7 @@ public partial class TextSourceEditorViewModel : ViewModelBase
         }
 
         var settings = Build();
-        if (settings == Saved)
+        if (settings == Saved with { Text = settings.Text } && (!CanEditContent || settings.Text == Saved.Text))
         {
             Error = "";
             return;
@@ -140,13 +143,15 @@ public partial class TextSourceEditorViewModel : ViewModelBase
         }
 
         Error = "";
-        Source.TextSettings = settings;
+        // A custom source keeps its saved placeholder: the text it shows is computed, not saved.
+        Source.TextSettings = CanEditContent ? settings : settings with { Text = Saved.Text };
     }
 
     // An emptied number field keeps the last accepted value rather than falling to a minimum.
     internal TextSourceSettings Build() => new TextSourceSettings
     {
-        Text = Text,
+        // A custom source is restyled around what it shows now.
+        Text = CanEditContent ? Text : Source.LiveText ?? Saved.Text,
         FontFamily = FontFamily,
         FontSize = FontSize is { } size ? (int)size : Saved.FontSize,
         Bold = Bold,

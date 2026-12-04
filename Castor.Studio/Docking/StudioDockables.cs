@@ -17,3 +17,7 @@ public sealed class StreamControlsTool : Tool;
 // only so a layout saved back then still loads; StudioDockFactory.MigrateLegacyPreview turns it
 // into a PreviewTool straight away.
 public sealed class PreviewDocument : Document;
+
+// The panel of one custom source (a timer, a score). Its Context is the source's view model, and
+// the DataTemplate for that view model is what the panel shows.
+public sealed class CustomSourceTool : Tool;

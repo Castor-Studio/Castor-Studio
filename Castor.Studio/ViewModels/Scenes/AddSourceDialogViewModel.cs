@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CastorApplication.Models.Studio;
 using CastorApplication.Services;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -15,6 +16,7 @@ public abstract record AddSourceResult
     public sealed record Text(string Name, string Content) : AddSourceResult;
     public sealed record Image : AddSourceResult;
     public sealed record ColorFill(string Name, string Color) : AddSourceResult;
+    public sealed record Custom(string TypeKey) : AddSourceResult;
 
     public sealed record Network(string Name, string Url) : AddSourceResult
     {
@@ -37,7 +39,8 @@ public enum AddSourceCategoryKind
     Microphones,
     Files,
     Text,
-    Color
+    Color,
+    Custom
 }
 
 public partial class AddSourceCategoryItem : ViewModelBase
@@ -87,6 +90,7 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private const string IconNetwork = SourceIcons.Network;
     private const string IconText = SourceIcons.Text;
     private const string IconPalette = SourceIcons.Palette;
+    private const string IconCustom = SourceIcons.Sparkles;
     private const string DefaultNetworkName = "Caméra RTMP";
     private const string DefaultTextName = "Texte";
     private const string DefaultColorName = "Couleur";
@@ -100,6 +104,7 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private List<AddSourceItem> _systemAudio = [];
     private List<AddSourceItem> _microphones = [];
     private readonly List<AddSourceItem> _fileEntries;
+    private readonly List<AddSourceItem> _customEntries;
 
     public ObservableCollection<AddSourceCategoryItem> Categories { get; }
     public ObservableCollection<AddSourceItem> VisibleItems { get; } = [];
@@ -145,7 +150,8 @@ public partial class AddSourceDialogViewModel : ViewModelBase
         ISourceRuntime runtime,
         SceneItemViewModel? scene,
         StatusMessageService? messages = null,
-        IRtmpDiscoveryService? discovery = null)
+        IRtmpDiscoveryService? discovery = null,
+        CustomSourceCatalog? customSources = null)
     {
         CatalogMessage = (messages ?? new StatusMessageService()).Create();
         _runtime = runtime;
@@ -180,6 +186,18 @@ public partial class AddSourceDialogViewModel : ViewModelBase
                 FixedResult = new AddSourceResult.Image()
             }
         ];
+        // Sources Castor computes itself: the category only shows once there is one to offer.
+        _customEntries = (customSources ?? CustomSourceCatalog.Builtin).Types
+            .Select(type => new AddSourceItem
+            {
+                Title = type.Label,
+                Detail = type.Description,
+                IconPath = type.IconPath,
+                FixedResult = new AddSourceResult.Custom(type.Key)
+            })
+            .ToList();
+        if (_customEntries.Count > 0)
+            Categories.Add(new(AddSourceCategoryKind.Custom, "Personnalisées", IconCustom, false));
         _selectedCategory = Categories[1];
         _selectedCategory.IsSelected = true;
     }
@@ -359,6 +377,7 @@ public partial class AddSourceDialogViewModel : ViewModelBase
         AddSourceCategoryKind.SystemAudio => _systemAudio,
         AddSourceCategoryKind.Microphones => _microphones,
         AddSourceCategoryKind.Files => _fileEntries,
+        AddSourceCategoryKind.Custom => _customEntries,
         _ => []
     };
 

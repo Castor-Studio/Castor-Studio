@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using CastorApplication.ViewModels.Shell;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.Services.Ai;
 using CastorApplication.Services.Diagnostics;
 using CastorApplication.Services.Dialogs;
@@ -45,6 +46,7 @@ public partial class App : Application
             {
                 AppLog.Info("Shutting down");
                 _services.GetRequiredService<StudioDockViewModel>().SaveLayout();
+                _services.GetRequiredService<CustomSourceHost>().SaveState();
                 // Off the UI thread: blocking it here while the shutdown awaits a continuation
                 // posted back to it (stopping the AI worker does) would never return.
                 var services = _services;
