@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using CastorApplication.ViewModels.Scenes;
+using CastorApplication.ViewModels.Studio;
 
 namespace CastorApplication.ViewModels.CustomSources;
 
@@ -7,7 +8,9 @@ namespace CastorApplication.ViewModels.CustomSources;
 /// <param name="Source">The text source it draws into, as the scene lists it.</param>
 /// <param name="Settings">Its saved settings, null for a new source or one saved without any.</param>
 /// <param name="Time">Every reading of the clock goes through it, so tests can move time.</param>
-public sealed record CustomSourceContext(SourceItemViewModel Source, JsonObject? Settings, TimeProvider Time);
+/// <param name="Workspace">The studio, for a kind that shows what the app is doing (the live, a recording).</param>
+public sealed record CustomSourceContext(
+    SourceItemViewModel Source, JsonObject? Settings, TimeProvider Time, StudioWorkspaceViewModel? Workspace = null);
 
 /// <summary>
 /// A kind of custom source the operator can add: a timer, a score... Each kind computes its text
@@ -28,7 +31,7 @@ public sealed record CustomSourceType(
 public sealed class CustomSourceCatalog(IReadOnlyList<CustomSourceType> types)
 {
     // Every kind shipped with the app. Each custom source adds itself here.
-    public static CustomSourceCatalog Builtin { get; } = new([TimerSourceViewModel.Kind, ScoreSourceViewModel.Kind, ClockSourceViewModel.Kind, CounterSourceViewModel.Kind, TickerSourceViewModel.Kind, LowerThirdSourceViewModel.Kind, QuickMessageSourceViewModel.Kind, RoundsSourceViewModel.Kind]);
+    public static CustomSourceCatalog Builtin { get; } = new([TimerSourceViewModel.Kind, ScoreSourceViewModel.Kind, ClockSourceViewModel.Kind, CounterSourceViewModel.Kind, TickerSourceViewModel.Kind, LowerThirdSourceViewModel.Kind, QuickMessageSourceViewModel.Kind, SessionDurationSourceViewModel.Kind, RoundsSourceViewModel.Kind]);
 
     public IReadOnlyList<CustomSourceType> Types { get; } = types;
 

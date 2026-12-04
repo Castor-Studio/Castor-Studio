@@ -78,6 +78,9 @@ public sealed partial class RecordingSessionViewModel : ViewModelBase
 
     internal void RefreshTimer() => TimerText = _clock.Text;
 
+    // The recorded time, pauses taken off: what TimerText shows.
+    internal TimeSpan Elapsed => _clock.Elapsed;
+
     internal void NotifyActiveSceneChanged()
     {
         if (FollowsProgram) OnPropertyChanged(nameof(Detail));
