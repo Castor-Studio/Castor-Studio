@@ -19,7 +19,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         bool IsMedia,
         bool ProvidesVideo,
         bool IsText = false,
-        bool IsImage = false)
+        bool IsImage = false,
+        bool IsColor = false)
     {
         // libobs knows a single crop: the operator's and the zoom's are added up in it. What the
         // zoom added is kept to return one without the other.
@@ -294,7 +295,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                     request is SourceAddRequest.Media,
                     request is not SourceAddRequest.Audio,
                     request is SourceAddRequest.Text,
-                    request is SourceAddRequest.Image));
+                    request is SourceAddRequest.Image,
+                    request is SourceAddRequest.ColorFill));
                 source = null;
                 item = null;
                 return SourceRuntimeResult.Success(effectiveName);
@@ -429,6 +431,32 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             catch (Exception exception)
             {
                 return SourceRuntimeResult.Failure($"Mise à jour impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
+    public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+            if (!source.IsColor)
+                return SourceRuntimeResult.Failure("Seules les sources couleur se modifient ainsi.");
+
+            try
+            {
+                using var data = CreateColorSettings(settings);
+                source.Source.Update(data);
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Mise à jour de la couleur impossible dans LibObs : {exception.Message}");
             }
         }
     }
@@ -2269,6 +2297,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             CreateNetworkMediaSourceSettings(network)),
         SourceAddRequest.Text text => CreateTextSource(text),
         SourceAddRequest.Image image => CreateImageSource(image),
+        SourceAddRequest.ColorFill fill => CreateColorSource(fill),
         _ => throw new NotSupportedException("Ce type de source n'est pas pris en charge.")
     };
 
@@ -2291,6 +2320,22 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         var settings = new ObsData();
         settings.SetString("file", filePath);
         settings.SetBool("unload", unloadWhenHidden);
+        return settings;
+    }
+
+    private static ObsSource CreateColorSource(SourceAddRequest.ColorFill fill)
+    {
+        using var settings = CreateColorSettings(fill.Settings);
+        return ObsSource.Create(ObsKnownIds.Sources.Color, fill.RequestedName, settings);
+    }
+
+    private static ObsData CreateColorSettings(ColorSourceSettings fill)
+    {
+        var normalized = fill.Normalized();
+        var settings = new ObsData();
+        settings.SetInt("color", normalized.ToObsColor());
+        settings.SetInt("width", normalized.Width);
+        settings.SetInt("height", normalized.Height);
         return settings;
     }
 

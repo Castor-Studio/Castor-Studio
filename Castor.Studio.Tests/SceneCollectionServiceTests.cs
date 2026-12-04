@@ -90,6 +90,34 @@ public sealed class SceneCollectionServiceTests
     }
 
     [Fact]
+    public async Task A_color_source_keeps_its_look()
+    {
+        var service = new SceneCollectionService();
+        var path = Path.Combine(Path.GetTempPath(), $"castor-scenes-{Guid.NewGuid():N}.json");
+        var look = new ColorSourceSettings { Color = "#00B140", Opacity = 40, Width = 800, Height = 200 };
+        try
+        {
+            await service.SaveAsync(path,
+            [
+                new SceneDefinition
+                {
+                    Name = "Incrustation",
+                    Sources = [new SourceDefinition { Name = "Bandeau", Kind = SourceKind.Color, Origin = SourceOrigin.Color, ColorFill = look }]
+                }
+            ], CancellationToken.None);
+
+            var source = Assert.Single(Assert.Single(await service.LoadAsync(path, CancellationToken.None)).Sources);
+            Assert.Equal(SourceKind.Color, source.Kind);
+            Assert.Equal(SourceOrigin.Color, source.Origin);
+            Assert.Equal(look, source.ColorFill);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Source_layouts_and_canvas_round_trip()
     {
         var service = new SceneCollectionService();

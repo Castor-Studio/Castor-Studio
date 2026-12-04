@@ -1151,6 +1151,7 @@ public sealed class SceneCompositionViewModelTests
         public SourceRuntimeResult SetMediaLoop(Guid scene, Guid source, bool loop) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateTextSource(Guid scene, Guid source, TextSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateImageSource(Guid scene, Guid source, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateColorSource(Guid scene, Guid source, ColorSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceOrderResult GetSourceOrder(Guid scene) => SourceOrderResult.Success([]);
         public SourceRuntimeResult MoveSource(Guid scene, Guid source, int layerIndex) => SourceRuntimeResult.Success();
 

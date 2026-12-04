@@ -22,6 +22,9 @@ public sealed class SourceDefinition
     // reading the file again when it shows.
     public bool UnloadWhenHidden { get; set; }
 
+    // What a color source paints, and its size. Null for every other kind of source.
+    public ColorSourceSettings? ColorFill { get; set; }
+
     // The engine owns the composition: this is only a copy read from it when saving, and given
     // back to it when loading. Null when nothing was read (older files, engine unavailable).
     public SourceLayout? Layout { get; set; }

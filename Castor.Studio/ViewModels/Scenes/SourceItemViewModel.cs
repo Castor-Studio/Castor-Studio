@@ -45,6 +45,10 @@ public partial class SourceItemViewModel : ViewModelBase
     [ObservableProperty]
     private string _originPath;
 
+    // What a color source paints, as last accepted by the engine. Null for other kinds.
+    [ObservableProperty]
+    private ColorSourceSettings? _colorFillSettings;
+
     public SourceOrigin Origin { get; }
     public VideoCaptureKind? VideoCaptureKind { get; }
     public AudioCaptureKind? AudioCaptureKind { get; }
@@ -68,6 +72,7 @@ public partial class SourceItemViewModel : ViewModelBase
         SourceKind.Media => "Média",
         SourceKind.Text => "Texte",
         SourceKind.Image => "Image",
+        SourceKind.Color => "Couleur",
         _ => "Source"
     };
 
@@ -87,6 +92,7 @@ public partial class SourceItemViewModel : ViewModelBase
             : SourceIcons.Volume,
         SourceKind.Text => SourceIcons.Text,
         SourceKind.Image => SourceIcons.Photo,
+        SourceKind.Color => SourceIcons.Palette,
         _ => SourceIcons.Movie
     };
 
@@ -96,6 +102,7 @@ public partial class SourceItemViewModel : ViewModelBase
 
     // A still image has nothing to play again: only media files loop.
     public bool IsLoopable => IsFileSource && Kind == SourceKind.Media;
+    public bool IsColorSource => Kind == SourceKind.Color;
 
     public SourceItemViewModel(SourceDefinition source)
     {
@@ -111,6 +118,7 @@ public partial class SourceItemViewModel : ViewModelBase
         AudioCaptureKind = source.AudioCaptureKind;
         _textSettings = source.Text;
         _unloadWhenHidden = source.UnloadWhenHidden;
+        _colorFillSettings = source.ColorFill;
     }
 
     public SourceDefinition ToDefinition() => new()
@@ -126,7 +134,8 @@ public partial class SourceItemViewModel : ViewModelBase
         VideoCaptureKind = VideoCaptureKind,
         AudioCaptureKind = AudioCaptureKind,
         Text = TextSettings,
-        UnloadWhenHidden = UnloadWhenHidden
+        UnloadWhenHidden = UnloadWhenHidden,
+        ColorFill = ColorFillSettings
     };
 
     internal void RefreshLoopState() => OnPropertyChanged(nameof(Loop));
@@ -138,5 +147,6 @@ public partial class SourceItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsTextSource));
         OnPropertyChanged(nameof(IsImageSource));
         OnPropertyChanged(nameof(IsLoopable));
+        OnPropertyChanged(nameof(IsColorSource));
     }
 }

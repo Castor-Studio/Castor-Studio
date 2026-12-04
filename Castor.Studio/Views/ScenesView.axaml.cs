@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -38,8 +39,8 @@ public partial class ScenesView : UserControl
     // From the preview, a flyout opened by the menu hangs off the preview itself.
     private IEnumerable<Control> SourceListActions(Guid sourceId) => SourceListActions(sourceId, ScenePreview);
 
-    // What can be done from the list: rename, a text's content, a file's loop, an image's file,
-    // remove. Remove comes last and in red, like "Supprimer" in a scene's menu.
+    // What can be done from the list: rename, a text's content, a color's look, a file's loop,
+    // an image's file, remove. Remove comes last and in red, like "Supprimer" in a scene's menu.
     private IEnumerable<Control> SourceListActions(Guid sourceId, Control anchor)
     {
         if (DataContext is not ScenesViewModel viewModel) yield break;
@@ -51,6 +52,11 @@ public partial class ScenesView : UserControl
         {
             yield return SourceMenu.Item("Modifier le texte…", SourceIcons.Text,
                 () => OpenTextEditor(source, anchor));
+        }
+        if (source.IsColorSource)
+        {
+            yield return SourceMenu.Item("Modifier la couleur…", SourceIcons.Palette,
+                () => OpenColorEditor(source, anchor));
         }
         if (source.IsLoopable)
         {
@@ -92,6 +98,32 @@ public partial class ScenesView : UserControl
         flyout.Closed += (_, _) =>
         {
             if (viewModel.TextSourceEditor == editor) viewModel.EndEditTextSourceCommand.Execute(null);
+        };
+        flyout.ShowAt(anchor);
+    }
+
+    private void OnEditColorSourceClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SourceItemViewModel source } button) OpenColorEditor(source, button);
+    }
+
+    // Color, opacity and size are edited in a flyout beside what asked for it; every change goes
+    // to the engine as it is made, so closing the flyout is all there is to "confirm".
+    private void OpenColorEditor(SourceItemViewModel source, Control anchor)
+    {
+        if (DataContext is not ScenesViewModel viewModel) return;
+
+        viewModel.BeginEditColorSourceCommand.Execute(source);
+        if (viewModel.ColorSourceEditor is not { } editor || editor.Source != source) return;
+
+        var flyout = new Flyout
+        {
+            Placement = PlacementMode.LeftEdgeAlignedTop,
+            Content = new ColorSourceEditorView { DataContext = editor }
+        };
+        flyout.Closed += (_, _) =>
+        {
+            if (viewModel.ColorSourceEditor == editor) viewModel.EndEditColorSourceCommand.Execute(null);
         };
         flyout.ShowAt(anchor);
     }

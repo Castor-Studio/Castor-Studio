@@ -35,7 +35,8 @@ public static class SceneExportMapper
         AudioCaptureKind = source.AudioCaptureKind,
         Layout = source.Layout is { } layout ? ToExport(layout) : null,
         Text = source.Text is { } text ? ToExport(text) : null,
-        UnloadWhenHidden = source.UnloadWhenHidden
+        UnloadWhenHidden = source.UnloadWhenHidden,
+        ColorFill = source.ColorFill is { } fill ? ToExport(fill) : null
     };
 
     private static SourceDefinition FromExport(SourceExport source) => new()
@@ -51,7 +52,8 @@ public static class SceneExportMapper
         AudioCaptureKind = source.AudioCaptureKind,
         Layout = source.Layout is { } layout ? FromExport(layout) : null,
         Text = source.Text is { } text ? FromExport(text) : null,
-        UnloadWhenHidden = source.UnloadWhenHidden
+        UnloadWhenHidden = source.UnloadWhenHidden,
+        ColorFill = source.ColorFill is { } fill ? FromExport(fill) : null
     };
 
     private static TextSourceExport ToExport(TextSourceSettings text) => new()
@@ -92,6 +94,22 @@ public static class SceneExportMapper
         FixedBox = text.FixedBox,
         BoxWidth = text.BoxWidth,
         BoxHeight = text.BoxHeight
+    }.Normalized();
+
+    private static ColorSourceExport ToExport(ColorSourceSettings fill) => new()
+    {
+        Color = fill.Color,
+        Opacity = fill.Opacity,
+        Width = fill.Width,
+        Height = fill.Height
+    };
+
+    private static ColorSourceSettings FromExport(ColorSourceExport fill) => new ColorSourceSettings
+    {
+        Color = fill.Color,
+        Opacity = fill.Opacity,
+        Width = fill.Width,
+        Height = fill.Height
     }.Normalized();
 
     private static SourceLayoutExport ToExport(SourceLayout layout) => new()
