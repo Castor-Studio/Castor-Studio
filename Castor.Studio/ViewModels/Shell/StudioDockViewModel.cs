@@ -1,5 +1,8 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia;
 using CastorApplication.Docking;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.Services.Settings;
 using CastorApplication.ViewModels.Studio;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,15 +16,20 @@ public partial class StudioDockViewModel : ViewModelBase
     private readonly StudioDockFactory _factory;
     private readonly DockLayoutService _layoutService;
     private readonly List<IDockWindow> _pendingFloatingPanels = [];
+    private readonly CustomSourceHost? _customSources;
 
     // Every panel of the workspace, for the menu bar to offer them.
     public IReadOnlyList<StudioPanel> Panels { get; }
 
     [ObservableProperty] private IRootDock? _layout;
 
-    internal StudioDockViewModel(StudioViewModel studioViewModel, DockLayoutService layoutService)
+    internal StudioDockViewModel(
+        StudioViewModel studioViewModel,
+        DockLayoutService layoutService,
+        CustomSourceHost? customSources = null)
     {
         _layoutService = layoutService;
+        _customSources = customSources;
         _factory = new StudioDockFactory(studioViewModel);
         Panels = _factory.Panels();
 
@@ -51,7 +59,82 @@ public partial class StudioDockViewModel : ViewModelBase
         }
 
         _factory.InitLayout(layout);
+        _factory.CollapseEmptyCustomSourcesDock(layout);
         Layout = layout;
+
+        // Scenes are read after the window opens: their custom sources reach the layout as they
+        // come, each one finding the panel the saved layout kept for it.
+        if (_customSources != null)
+        {
+            ((INotifyCollectionChanged)_customSources.Sources).CollectionChanged += OnCustomSourcesChanged;
+            AttachCustomSourcePanels();
+        }
+    }
+
+    // Shows the panel of a custom source, back from wherever it was closed or sent.
+    public void ShowCustomSourcePanel(Guid sourceId)
+    {
+        if (Layout is { } root) _factory.ShowCustomSourcePanel(root, sourceId);
+    }
+
+    // Once the saved scenes are read, a panel whose source no longer exists is dropped: the
+    // layout was saved with it, the scenes without it.
+    public void RemoveOrphanCustomSourcePanels()
+    {
+        if (Layout is not { } root || _customSources is null) return;
+
+        var sourceIds = _customSources.Sources.Select(source => source.Source.Id).ToHashSet();
+        _factory.RemoveCustomSourcePanelsExcept(root, sourceIds, _pendingFloatingPanels);
+        _factory.CollapseEmptyCustomSourcesDock(root);
+    }
+
+    private void OnCustomSourcesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (Layout is not { } root) return;
+
+        foreach (var removed in e.OldItems?.OfType<CustomSourceViewModel>() ?? [])
+        {
+            removed.PropertyChanged -= OnCustomSourcePropertyChanged;
+            _factory.RemoveCustomSourcePanel(root, removed.Source.Id, _pendingFloatingPanels);
+        }
+
+        foreach (var added in e.NewItems?.OfType<CustomSourceViewModel>() ?? [])
+        {
+            AttachCustomSourcePanel(root, added);
+        }
+
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            RemoveOrphanCustomSourcePanels();
+            AttachCustomSourcePanels();
+        }
+    }
+
+    private void AttachCustomSourcePanels()
+    {
+        if (Layout is not { } root || _customSources is null) return;
+
+        foreach (var source in _customSources.Sources) AttachCustomSourcePanel(root, source);
+    }
+
+    private void AttachCustomSourcePanel(IRootDock root, CustomSourceViewModel source)
+    {
+        source.PropertyChanged -= OnCustomSourcePropertyChanged;
+        source.PropertyChanged += OnCustomSourcePropertyChanged;
+        _factory.AttachCustomSourcePanel(root, source.Source.Id, source.Name, source, _pendingFloatingPanels);
+    }
+
+    private void OnCustomSourcePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CustomSourceViewModel.Name)
+            || sender is not CustomSourceViewModel source
+            || Layout is not { } root
+            || _factory.FindCustomSourcePanel(root, source.Source.Id, _pendingFloatingPanels) is not { } panel)
+        {
+            return;
+        }
+
+        StudioDockFactory.ApplyCustomSourcePanelDefaults(panel, source.Name);
     }
 
     // Reopens the panels that were detached when the app last closed. Called once the main
@@ -89,7 +172,11 @@ public partial class StudioDockViewModel : ViewModelBase
 
         var layout = _factory.CreateLayout();
         _factory.InitLayout(layout);
+        _factory.CollapseEmptyCustomSourcesDock(layout);
         Layout = layout;
+
+        // Starting over brings back every custom source's panel too, closed ones included.
+        AttachCustomSourcePanels();
     }
 
     public void SaveLayout()

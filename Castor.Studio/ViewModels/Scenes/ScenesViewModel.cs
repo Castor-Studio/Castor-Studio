@@ -8,6 +8,7 @@ using CastorApplication.Services;
 using CastorApplication.Services.Dialogs;
 using CastorApplication.Services.Studio;
 using CastorApplication.Services.Settings;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Studio;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -28,6 +29,9 @@ public partial class ScenesViewModel : ViewModelBase
     private readonly SettingsService? _settingsService;
     private readonly VideoCanvasResolutionResolver _resolutionResolver;
     private readonly IFontCatalog? _fonts;
+    private readonly CustomSourceHost? _customSourceHost;
+
+    private CustomSourceCatalog CustomSources => _customSourceHost?.Catalog ?? CustomSourceCatalog.Builtin;
     private readonly string? _savedScenesPath;
     // The scenes as last read from or written to _savedScenesPath, in the file's own format:
     // anything the file would not keep (selection, live state) is not a change worth saving.
@@ -87,7 +91,8 @@ public partial class ScenesViewModel : ViewModelBase
         SourceListOption.ForFilter("Média", SourceListFilter.Media),
         SourceListOption.ForFilter("Texte", SourceListFilter.Text),
         SourceListOption.ForFilter("Image", SourceListFilter.Image),
-        SourceListOption.ForFilter("Couleur", SourceListFilter.Color)
+        SourceListOption.ForFilter("Couleur", SourceListFilter.Color),
+        SourceListOption.ForFilter("Personnalisées", SourceListFilter.Custom)
     ];
 
     public bool IsSourceListCustomized => SourceSort != SourceListSort.SceneOrder || SourceFilter != SourceListFilter.All;
@@ -189,11 +194,13 @@ public partial class ScenesViewModel : ViewModelBase
         VideoCanvasResolutionResolver? resolutionResolver = null,
         StatusMessageService? messages = null,
         string? savedScenesPath = null,
-        IFontCatalog? fonts = null)
+        IFontCatalog? fonts = null,
+        CustomSourceHost? customSourceHost = null)
     {
         SceneIoStatus = (messages ?? new StatusMessageService()).Create();
         _savedScenesPath = savedScenesPath;
         _fonts = fonts;
+        _customSourceHost = customSourceHost;
         _transferDialogService = transferDialogService;
         _workspace = workspace;
         _previewRuntime = previewRuntime;
@@ -775,6 +782,9 @@ public partial class ScenesViewModel : ViewModelBase
             case AddSourceResult.ColorFill fill:
                 AddColorSource(SelectedScene, fill.Name, fill.Color);
                 break;
+            case AddSourceResult.Custom custom:
+                AddCustomSource(SelectedScene, custom.TypeKey);
+                break;
         }
     }
 
@@ -826,10 +836,14 @@ public partial class ScenesViewModel : ViewModelBase
     private void BeginEditTextSource(SourceItemViewModel source)
     {
         var scene = SelectedScene;
-        if (scene?.Sources.Contains(source) != true || !source.IsTextSource) return;
+        if (scene?.Sources.Contains(source) != true || !source.HasTextStyle) return;
 
         TextSourceEditor = new TextSourceEditorViewModel(_sourceRuntime, scene.Id, source, _fonts);
     }
+
+    // A custom source is controlled from its panel on the Studio page.
+    [RelayCommand]
+    private void ShowCustomSourcePanel(SourceItemViewModel source) => _customSourceHost?.RequestPanel(source);
 
     [RelayCommand]
     private void EndEditTextSource() => TextSourceEditor = null;
@@ -1177,12 +1191,33 @@ public partial class ScenesViewModel : ViewModelBase
         AddSource(scene, definition, new SourceAddRequest.ColorFill(definition.Id, definition.Name, settings));
     }
 
+    // The engine gets a plain text source. It starts on the kind's name, and the custom source
+    // host replaces it with the computed text as soon as the source is in the scene.
+    private void AddCustomSource(SceneItemViewModel scene, string typeKey)
+    {
+        if (CustomSources.Find(typeKey) is not { } type) return;
+
+        var style = TextSourceSettings.Default with { Text = type.Label };
+        var definition = new SourceDefinition
+        {
+            Name = type.Label,
+            Kind = SourceKind.Custom,
+            Color = "#22d3ee",
+            Origin = SourceOrigin.Custom,
+            OriginLabel = type.Label,
+            Text = style,
+            Custom = new CustomSourceDefinition { Type = type.Key }
+        };
+        AddSource(scene, definition, new SourceAddRequest.Text(definition.Id, definition.Name, style));
+    }
+
     // A device that is not plugged in is still recreated, like OBS does: the source keeps its
     // place and its layout, and shows nothing while the device is missing.
     private static SourceAddRequest CreateImportRequest(SourceDefinition source) => source.Origin switch
     {
         SourceOrigin.Network => new SourceAddRequest.Network(source.Id, source.Name, source.OriginPath),
-        SourceOrigin.Text => new SourceAddRequest.Text(source.Id, source.Name, source.Text ?? TextSourceSettings.Default),
+        SourceOrigin.Text or SourceOrigin.Custom =>
+            new SourceAddRequest.Text(source.Id, source.Name, source.Text ?? TextSourceSettings.Default),
         SourceOrigin.File when source.Kind == SourceKind.Image =>
             new SourceAddRequest.Image(source.Id, source.Name, source.OriginPath, source.UnloadWhenHidden),
         SourceOrigin.Color => new SourceAddRequest.ColorFill(source.Id, source.Name,
@@ -1262,6 +1297,19 @@ public partial class ScenesViewModel : ViewModelBase
             if (source.Origin == SourceOrigin.Text)
             {
                 source.Kind = SourceKind.Text;
+                source.Text = (source.Text ?? TextSourceSettings.Default).Normalized();
+                normalized.Add(source);
+                continue;
+            }
+
+            // A custom source is a text whose content Castor computes. One that lost what kind it
+            // is keeps its last text as a plain one rather than being dropped.
+            if (source.Origin == SourceOrigin.Custom)
+            {
+                var isCustom = source.Custom is { Type.Length: > 0 };
+                source.Kind = isCustom ? SourceKind.Custom : SourceKind.Text;
+                source.Origin = isCustom ? SourceOrigin.Custom : SourceOrigin.Text;
+                if (!isCustom) source.Custom = null;
                 source.Text = (source.Text ?? TextSourceSettings.Default).Normalized();
                 normalized.Add(source);
                 continue;

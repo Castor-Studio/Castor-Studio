@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using CastorApplication.Models.Studio;
 
 namespace CastorApplication.Models.Export;
@@ -48,6 +49,16 @@ public sealed class SourceExport
 
     // Color sources only.
     public ColorSourceExport? ColorFill { get; set; }
+
+    // Custom sources only, next to their text style in Text.
+    public CustomSourceExport? Custom { get; set; }
+}
+
+// The settings are the custom source kind's own: they are carried as they are.
+public sealed class CustomSourceExport
+{
+    public string Type { get; set; } = "";
+    public JsonObject? Settings { get; set; }
 }
 
 // Defaults match TextSourceSettings: a field missing from a file keeps the default look.

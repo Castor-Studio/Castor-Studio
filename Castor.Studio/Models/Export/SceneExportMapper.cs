@@ -36,7 +36,10 @@ public static class SceneExportMapper
         Layout = source.Layout is { } layout ? ToExport(layout) : null,
         Text = source.Text is { } text ? ToExport(text) : null,
         UnloadWhenHidden = source.UnloadWhenHidden,
-        ColorFill = source.ColorFill is { } fill ? ToExport(fill) : null
+        ColorFill = source.ColorFill is { } fill ? ToExport(fill) : null,
+        Custom = source.Custom is { } custom
+            ? new CustomSourceExport { Type = custom.Type, Settings = custom.Settings?.DeepClone().AsObject() }
+            : null
     };
 
     private static SourceDefinition FromExport(SourceExport source) => new()
@@ -53,7 +56,10 @@ public static class SceneExportMapper
         Layout = source.Layout is { } layout ? FromExport(layout) : null,
         Text = source.Text is { } text ? FromExport(text) : null,
         UnloadWhenHidden = source.UnloadWhenHidden,
-        ColorFill = source.ColorFill is { } fill ? FromExport(fill) : null
+        ColorFill = source.ColorFill is { } fill ? FromExport(fill) : null,
+        Custom = source.Custom is { } custom
+            ? new CustomSourceDefinition { Type = custom.Type ?? "", Settings = custom.Settings?.DeepClone().AsObject() }
+            : null
     };
 
     private static TextSourceExport ToExport(TextSourceSettings text) => new()

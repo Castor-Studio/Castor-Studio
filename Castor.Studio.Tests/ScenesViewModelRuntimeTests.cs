@@ -4,6 +4,7 @@ using CastorApplication.Services;
 using CastorApplication.Services.Dialogs;
 using CastorApplication.Services.Settings;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Scenes;
 using CastorApplication.ViewModels.Studio;
 
@@ -1330,6 +1331,89 @@ public sealed class ScenesViewModelRuntimeTests
         Assert.True(viewModel.HasUnsavedSceneChanges);
     }
 
+    [Fact]
+    public async Task A_custom_source_is_added_as_a_text_source_its_kind_writes_into()
+    {
+        var workspace = new StudioWorkspaceViewModel();
+        var sourceRuntime = new FakeSourceRuntime();
+        using var host = new CustomSourceHost(workspace, sourceRuntime, CounterSource.Catalog);
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), workspace, sourceRuntime: sourceRuntime, customSources: host);
+        var scene = CreateScene(viewModel, "Plateau");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Custom(CounterSource.Key));
+
+        var source = Assert.Single(scene.Sources);
+        Assert.Equal(SourceKind.Custom, source.Kind);
+        Assert.Equal("Compteur", source.Name);
+        Assert.Equal(CounterSource.Key, source.CustomSource!.Type);
+        Assert.True(source.HasTextStyle);
+        Assert.IsType<SourceAddRequest.Text>(Assert.Single(sourceRuntime.AddedRequests));
+        // The engine already holds the source when its kind first writes into it.
+        Assert.Same(source, Assert.Single(host.Sources).Source);
+        Assert.Equal("0", sourceRuntime.TextUpdates[^1].Text);
+        Assert.Equal("0", source.LiveText);
+
+        // A kind this build does not offer adds nothing.
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Custom("unknown"));
+        Assert.Single(scene.Sources);
+    }
+
+    [Fact]
+    public async Task What_a_custom_source_shows_never_makes_the_scenes_unsaved_but_its_settings_do()
+    {
+        var workspace = new StudioWorkspaceViewModel();
+        var sourceRuntime = new FakeSourceRuntime();
+        var collection = new FakeSceneCollection(new Dictionary<string, IReadOnlyList<SceneDefinition>>());
+        using var host = new CustomSourceHost(workspace, sourceRuntime, CounterSource.Catalog);
+        var viewModel = CreateViewModel(
+            new FakeSceneRuntime(), workspace, sourceRuntime: sourceRuntime, sceneCollection: collection,
+            savedScenesPath: @"C:\saved.json", customSources: host);
+        CreateScene(viewModel, "Plateau");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Custom(CounterSource.Key));
+        Assert.True(await viewModel.SaveScenesAsync());
+        var counter = (CounterSource)host.Sources[0];
+
+        counter.Increment();
+        counter.Increment();
+
+        Assert.False(viewModel.HasUnsavedSceneChanges);
+        // The live text is computed again at load: what is saved is the style and the settings.
+        var saved = Assert.Single(Assert.Single(collection.Saved).Sources);
+        Assert.Equal("Compteur", saved.Text!.Text);
+        Assert.Equal(CounterSource.Key, saved.Custom!.Type);
+
+        counter.SetPrefix("Score : ");
+
+        Assert.True(viewModel.HasUnsavedSceneChanges);
+    }
+
+    [Fact]
+    public async Task An_imported_custom_source_comes_back_to_life_and_one_without_a_kind_stays_a_text()
+    {
+        var known = CustomSourceHostTests.CounterDefinition(prefix: "N°");
+        var lost = CustomSourceHostTests.CounterDefinition();
+        lost.Name = "Ancien";
+        lost.Custom = null;
+        var workspace = new StudioWorkspaceViewModel();
+        var sourceRuntime = new FakeSourceRuntime();
+        using var host = new CustomSourceHost(workspace, sourceRuntime, CounterSource.Catalog);
+        var viewModel = CreateViewModel(
+            new FakeSceneRuntime(), workspace, imported: [new SceneDefinition { Name = "Importée", Sources = [known, lost] }],
+            sourceRuntime: sourceRuntime, customSources: host);
+
+        await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+        var scene = Assert.Single(viewModel.Scenes);
+        Assert.All(sourceRuntime.AddedRequests, request => Assert.IsType<SourceAddRequest.Text>(request));
+        var custom = scene.Sources.Single(source => source.Name == "Compteur");
+        Assert.Equal(SourceKind.Custom, custom.Kind);
+        Assert.Equal("N°", Assert.IsType<CounterSource>(Assert.Single(host.Sources)).Prefix);
+        Assert.Equal("N°0", custom.LiveText);
+        var plain = scene.Sources.Single(source => source.Name == "Ancien");
+        Assert.Equal(SourceKind.Text, plain.Kind);
+        Assert.Null(plain.CustomSource);
+    }
+
     private static SourceDefinition MediaSource(string name, string path, SourceLayout? layout = null) => new()
     {
         Name = name,
@@ -1412,7 +1496,8 @@ public sealed class ScenesViewModelRuntimeTests
         FakeFilePicker? filePicker = null,
         FakeSceneCollection? sceneCollection = null,
         string? savedScenesPath = null,
-        IFontCatalog? fonts = null) =>
+        IFontCatalog? fonts = null,
+        CustomSourceHost? customSources = null) =>
         new(
             workspace ?? new StudioWorkspaceViewModel(),
             previewRuntime ?? new UnavailableScenePreviewRuntime(),
@@ -1428,7 +1513,8 @@ public sealed class ScenesViewModelRuntimeTests
                 settingsService,
                 new TestResolutionProvider(new VideoCanvasResolution(1920, 1080))),
             savedScenesPath: savedScenesPath,
-            fonts: fonts);
+            fonts: fonts,
+            customSourceHost: customSources);
 
     private sealed class FakeFontCatalog(params string[] families) : IFontCatalog
     {
