@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CastorApplication.Models.Studio;
 using CastorApplication.Services;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -12,6 +13,10 @@ public abstract record AddSourceResult
     public sealed record Video(CaptureSourceOption Option) : AddSourceResult;
     public sealed record Audio(AudioSourceOption Option) : AddSourceResult;
     public sealed record Media : AddSourceResult;
+    public sealed record Text(string Name, string Content) : AddSourceResult;
+    public sealed record Image : AddSourceResult;
+    public sealed record ColorFill(string Name, string Color) : AddSourceResult;
+    public sealed record Custom(string TypeKey) : AddSourceResult;
 
     public sealed record Network(string Name, string Url) : AddSourceResult
     {
@@ -32,7 +37,10 @@ public enum AddSourceCategoryKind
     NetworkCameras,
     SystemAudio,
     Microphones,
-    Files
+    Files,
+    Text,
+    Color,
+    Custom
 }
 
 public partial class AddSourceCategoryItem : ViewModelBase
@@ -80,7 +88,12 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private const string IconFolder = SourceIcons.Folder;
     private const string IconMovie = SourceIcons.Movie;
     private const string IconNetwork = SourceIcons.Network;
+    private const string IconText = SourceIcons.Text;
+    private const string IconPalette = SourceIcons.Palette;
+    private const string IconCustom = SourceIcons.Sparkles;
     private const string DefaultNetworkName = "Caméra RTMP";
+    private const string DefaultTextName = "Texte";
+    private const string DefaultColorName = "Couleur";
 
     private readonly ISourceRuntime _runtime;
     private readonly SceneItemViewModel? _scene;
@@ -91,6 +104,7 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private List<AddSourceItem> _systemAudio = [];
     private List<AddSourceItem> _microphones = [];
     private readonly List<AddSourceItem> _fileEntries;
+    private readonly List<AddSourceItem> _customEntries;
 
     public ObservableCollection<AddSourceCategoryItem> Categories { get; }
     public ObservableCollection<AddSourceItem> VisibleItems { get; } = [];
@@ -106,15 +120,29 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private string _scanMessage = "";
     [ObservableProperty] private DiscoveredRtmpServer? _selectedServer;
+    [ObservableProperty] private string _textName = "";
+    [ObservableProperty] private string _textContent = TextSourceSettings.DefaultText;
+    [ObservableProperty] private string _colorName = "";
+    [ObservableProperty] private string _colorValue = ColorSourceSettings.DefaultColor;
     // What the last refresh could not list. It stays until dismissed or the next refresh.
     public StatusMessage CatalogMessage { get; }
 
     public bool IsNetworkCategory => SelectedCategory.Kind == AddSourceCategoryKind.NetworkCameras;
-    public bool IsListCategory => !IsNetworkCategory;
+    public bool IsTextCategory => SelectedCategory.Kind == AddSourceCategoryKind.Text;
+    public bool IsColorCategory => SelectedCategory.Kind == AddSourceCategoryKind.Color;
+    public bool IsListCategory => !IsNetworkCategory && !IsTextCategory && !IsColorCategory;
+    public string ColorNamePlaceholder => DefaultColorName;
+    public IReadOnlyList<ColorSwatch> ColorSwatches => ColorSourceEditorViewModel.Swatches;
+    public bool IsColorValid => ColorSourceSettings.TryNormalizeColor(ColorValue, out _);
+    public string ColorPreview => ColorSourceSettings.TryNormalizeColor(ColorValue, out var color) ? color : "#00000000";
     public string NetworkNamePlaceholder => DefaultNetworkName;
+    public string TextNamePlaceholder => DefaultTextName;
     public bool CanScan => _discovery != null;
     public bool CanConfirm => _runtime.IsAvailable &&
-        (IsNetworkCategory ? NetworkUrl.Trim().Length > 0 : SelectedItem != null);
+        (IsNetworkCategory ? NetworkUrl.Trim().Length > 0 :
+         IsTextCategory ? TextContent.Trim().Length > 0 :
+         IsColorCategory ? IsColorValid :
+         SelectedItem != null);
 
     public event Action<AddSourceResult?>? CloseRequested;
 
@@ -122,7 +150,8 @@ public partial class AddSourceDialogViewModel : ViewModelBase
         ISourceRuntime runtime,
         SceneItemViewModel? scene,
         StatusMessageService? messages = null,
-        IRtmpDiscoveryService? discovery = null)
+        IRtmpDiscoveryService? discovery = null,
+        CustomSourceCatalog? customSources = null)
     {
         CatalogMessage = (messages ?? new StatusMessageService()).Create();
         _runtime = runtime;
@@ -136,7 +165,9 @@ public partial class AddSourceDialogViewModel : ViewModelBase
             new(AddSourceCategoryKind.NetworkCameras, "Caméras RTMP", IconNetwork, false),
             new(AddSourceCategoryKind.SystemAudio, "Audio système", IconVolume),
             new(AddSourceCategoryKind.Microphones, "Micros", IconMic),
-            new(AddSourceCategoryKind.Files, "Fichiers", IconFolder, false)
+            new(AddSourceCategoryKind.Files, "Fichiers", IconFolder, false),
+            new(AddSourceCategoryKind.Text, "Texte", IconText, false),
+            new(AddSourceCategoryKind.Color, "Couleur", IconPalette, false)
         ];
         _fileEntries =
         [
@@ -146,8 +177,27 @@ public partial class AddSourceDialogViewModel : ViewModelBase
                 Detail = "Vidéo ou audio — mp4, mkv, mov, webm, mp3, wav, flac…",
                 IconPath = IconMovie,
                 FixedResult = new AddSourceResult.Media()
+            },
+            new()
+            {
+                Title = "Image",
+                Detail = "png, jpg, gif animé, webp, bmp, tga, psd",
+                IconPath = SourceIcons.Photo,
+                FixedResult = new AddSourceResult.Image()
             }
         ];
+        // Sources Castor computes itself: the category only shows once there is one to offer.
+        _customEntries = (customSources ?? CustomSourceCatalog.Builtin).Types
+            .Select(type => new AddSourceItem
+            {
+                Title = type.Label,
+                Detail = type.Description,
+                IconPath = type.IconPath,
+                FixedResult = new AddSourceResult.Custom(type.Key)
+            })
+            .ToList();
+        if (_customEntries.Count > 0)
+            Categories.Add(new(AddSourceCategoryKind.Custom, "Personnalisées", IconCustom, false));
         _selectedCategory = Categories[1];
         _selectedCategory.IsSelected = true;
     }
@@ -162,6 +212,8 @@ public partial class AddSourceDialogViewModel : ViewModelBase
         SelectedItem = null;
         NetworkError = "";
         OnPropertyChanged(nameof(IsNetworkCategory));
+        OnPropertyChanged(nameof(IsTextCategory));
+        OnPropertyChanged(nameof(IsColorCategory));
         OnPropertyChanged(nameof(IsListCategory));
         OnPropertyChanged(nameof(CanConfirm));
         RebuildVisibleItems();
@@ -169,6 +221,8 @@ public partial class AddSourceDialogViewModel : ViewModelBase
 
     partial void OnSearchTextChanged(string value) => RebuildVisibleItems();
     partial void OnSelectedItemChanged(AddSourceItem? value) => OnPropertyChanged(nameof(CanConfirm));
+
+    partial void OnTextContentChanged(string value) => OnPropertyChanged(nameof(CanConfirm));
 
     partial void OnNetworkUrlChanged(string value)
     {
@@ -253,7 +307,18 @@ public partial class AddSourceDialogViewModel : ViewModelBase
     private void Confirm()
     {
         if (IsNetworkCategory) ConfirmNetwork();
+        else if (IsTextCategory) ConfirmText();
+        else if (IsColorCategory) ConfirmColor();
         else if (SelectedItem != null) ConfirmItem(SelectedItem);
+    }
+
+    // The style comes after, from the source list: the dialog only asks for what to show.
+    private void ConfirmText()
+    {
+        if (!_runtime.IsAvailable || TextContent.Trim().Length == 0) return;
+
+        var name = TextName.Trim();
+        CloseRequested?.Invoke(new AddSourceResult.Text(name.Length > 0 ? name : DefaultTextName, TextContent));
     }
 
     public void ConfirmItem(AddSourceItem item)
@@ -262,6 +327,25 @@ public partial class AddSourceDialogViewModel : ViewModelBase
             (item.VideoOption != null ? new AddSourceResult.Video(item.VideoOption) :
              item.AudioOption != null ? new AddSourceResult.Audio(item.AudioOption) : null);
         if (result != null) CloseRequested?.Invoke(result);
+    }
+
+    [RelayCommand]
+    private void SetColorValue(string color) => ColorValue = color;
+
+    partial void OnColorValueChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsColorValid));
+        OnPropertyChanged(nameof(ColorPreview));
+        OnPropertyChanged(nameof(CanConfirm));
+    }
+
+    // Opacity and size come after, from the source list: the dialog only asks for the color.
+    private void ConfirmColor()
+    {
+        if (!_runtime.IsAvailable || !ColorSourceSettings.TryNormalizeColor(ColorValue, out var color)) return;
+
+        var name = ColorName.Trim();
+        CloseRequested?.Invoke(new AddSourceResult.ColorFill(name.Length > 0 ? name : DefaultColorName, color));
     }
 
     // The message never repeats the address: its path usually carries the stream key.
@@ -293,6 +377,7 @@ public partial class AddSourceDialogViewModel : ViewModelBase
         AddSourceCategoryKind.SystemAudio => _systemAudio,
         AddSourceCategoryKind.Microphones => _microphones,
         AddSourceCategoryKind.Files => _fileEntries,
+        AddSourceCategoryKind.Custom => _customEntries,
         _ => []
     };
 

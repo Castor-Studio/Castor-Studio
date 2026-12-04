@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.Scenes"
+             xmlns:controls="using:CastorApplication.Controls"
+             x:Class="CastorApplication.Views.TextSourceEditorView"
+             x:Name="EditorRoot"
+             x:DataType="vm:TextSourceEditorViewModel">
+
+	<UserControl.Styles>
+		<Style Selector="TextBlock.section">
+			<Setter Property="FontSize" Value="10"/>
+			<Setter Property="FontWeight" Value="Bold"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg4}"/>
+			<Setter Property="Margin" Value="0,6,0,0"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+		<Style Selector="Button.swatch">
+			<Setter Property="Width" Value="22"/>
+			<Setter Property="Height" Value="22"/>
+			<Setter Property="CornerRadius" Value="11"/>
+			<Setter Property="Margin" Value="0,0,5,5"/>
+			<Setter Property="Padding" Value="0"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="Cursor" Value="Hand"/>
+		</Style>
+	</UserControl.Styles>
+
+	<ScrollViewer MaxHeight="620" HorizontalScrollBarVisibility="Disabled">
+		<StackPanel Width="300" Spacing="6" Margin="4">
+			<TextBlock Text="{Binding Source.Name, StringFormat='TEXTE — {0}'}"
+                       IsVisible="{Binding CanEditContent}"
+                       FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"
+                       TextTrimming="CharacterEllipsis"/>
+			<TextBlock Text="{Binding Source.Name, StringFormat='STYLE — {0}'}"
+                       IsVisible="{Binding !CanEditContent}"
+                       FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"
+                       TextTrimming="CharacterEllipsis"/>
+			<Rectangle Height="1" Fill="{DynamicResource AppBorder2}"/>
+
+			<!-- A custom source computes its text: it is set from its panel on the Studio page -->
+			<StackPanel Spacing="6" IsVisible="{Binding CanEditContent}">
+				<TextBlock Classes="section" Text="CONTENU"/>
+				<TextBox Classes="field"
+                         Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         MinHeight="70" MaxHeight="160" VerticalContentAlignment="Top"/>
+			</StackPanel>
+			<TextBlock IsVisible="{Binding !CanEditContent}"
+                       TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource AppFg5}"
+                       Text="Le texte de cette source est calculé par Castor : il se règle depuis son panneau, sur la page Studio."/>
+
+			<TextBlock Classes="section" Text="POLICE"/>
+			<ComboBox ItemsSource="{Binding FontFamilies}"
+                      SelectedItem="{Binding FontFamily}"
+                      HorizontalAlignment="Stretch" MaxDropDownHeight="320"
+                      FontSize="12"/>
+			<TextBlock Text="Police absente de cet ordinateur : une police de remplacement est affichée."
+                       IsVisible="{Binding IsFontMissing}"
+                       TextWrapping="Wrap" FontSize="10" Foreground="{DynamicResource StatusWarningBrush}"/>
+			<Grid ColumnDefinitions="Auto, 8, *, 8, Auto, 4, Auto">
+				<TextBlock Grid.Column="0" Classes="label" Text="Taille"/>
+				<NumericUpDown Grid.Column="2" Value="{Binding FontSize}"
+                               Minimum="{Binding MinFontSize}" Maximum="{Binding MaxFontSize}"
+                               Increment="2" FormatString="0" FontSize="12"/>
+				<ToggleButton Grid.Column="4" IsChecked="{Binding Bold}"
+                              Width="32" Height="32" Padding="0"
+                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                              ToolTip.Tip="Gras">
+					<TextBlock Text="G" FontWeight="Bold" FontSize="13"/>
+				</ToggleButton>
+				<ToggleButton Grid.Column="6" IsChecked="{Binding Italic}"
+                              Width="32" Height="32" Padding="0"
+                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                              ToolTip.Tip="Italique">
+					<TextBlock Text="I" FontStyle="Italic" FontSize="13"/>
+				</ToggleButton>
+			</Grid>
+			<Grid ColumnDefinitions="Auto, 8, *">
+				<TextBlock Grid.Column="0" Classes="label" Text="Alignement"/>
+				<ComboBox Grid.Column="2" ItemsSource="{Binding AlignmentOptions}"
+                          SelectedIndex="{Binding AlignmentIndex}"
+                          HorizontalAlignment="Stretch" FontSize="12"/>
+			</Grid>
+
+			<TextBlock Classes="section" Text="COULEUR DU TEXTE"/>
+			<ItemsControl ItemsSource="{x:Static vm:TextSourceEditorViewModel.ColorPalette}">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="x:String">
+						<Button Classes="swatch" Background="{Binding}" ToolTip.Tip="{Binding}"
+                                Command="{Binding #EditorRoot.DataContext.SetColorCommand}"
+                                CommandParameter="{Binding}"/>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+			<Grid ColumnDefinitions="90, 10, *">
+				<TextBox Grid.Column="0" Classes="field"
+                         Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}"/>
+				<Slider Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Opacity}"
+                        ToolTip.Tip="Opacité du texte" VerticalAlignment="Center"/>
+			</Grid>
+
+			<TextBlock Classes="section" Text="FOND"/>
+			<ItemsControl ItemsSource="{x:Static vm:TextSourceEditorViewModel.ColorPalette}">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="x:String">
+						<Button Classes="swatch" Background="{Binding}" ToolTip.Tip="{Binding}"
+                                Command="{Binding #EditorRoot.DataContext.SetBackgroundColorCommand}"
+                                CommandParameter="{Binding}"/>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+			<Grid ColumnDefinitions="90, 10, *">
+				<TextBox Grid.Column="0" Classes="field"
+                         Text="{Binding BackgroundColor, UpdateSourceTrigger=PropertyChanged}"/>
+				<Slider Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding BackgroundOpacity}"
+                        ToolTip.Tip="Opacité du fond (0 : pas de fond)" VerticalAlignment="Center"/>
+			</Grid>
+
+			<CheckBox Content="Contour" IsChecked="{Binding Outline}" Margin="0,6,0,0" FontSize="12"/>
+			<StackPanel Spacing="6" IsVisible="{Binding Outline}">
+				<ItemsControl ItemsSource="{x:Static vm:TextSourceEditorViewModel.ColorPalette}">
+					<ItemsControl.ItemsPanel>
+						<ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+					</ItemsControl.ItemsPanel>
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="x:String">
+							<Button Classes="swatch" Background="{Binding}" ToolTip.Tip="{Binding}"
+                                    Command="{Binding #EditorRoot.DataContext.SetOutlineColorCommand}"
+                                    CommandParameter="{Binding}"/>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+				<Grid ColumnDefinitions="90, 10, Auto, 8, *">
+					<TextBox Grid.Column="0" Classes="field"
+                             Text="{Binding OutlineColor, UpdateSourceTrigger=PropertyChanged}"/>
+					<TextBlock Grid.Column="2" Classes="label" Text="Épaisseur"/>
+					<NumericUpDown Grid.Column="4" Value="{Binding OutlineSize}"
+                                   Minimum="1" Maximum="{Binding MaxOutlineSize}"
+                                   FormatString="0" FontSize="12"/>
+				</Grid>
+			</StackPanel>
+
+			<CheckBox Content="Zone de texte fixe (retour à la ligne)" IsChecked="{Binding FixedBox}"
+                      Margin="0,6,0,0" FontSize="12"/>
+			<Grid ColumnDefinitions="*, 8, Auto, 8, *" IsVisible="{Binding FixedBox}">
+				<NumericUpDown Grid.Column="0" Value="{Binding BoxWidth}"
+                               Minimum="{Binding MinBoxSize}" Maximum="{Binding MaxBoxSize}"
+                               Increment="10" FormatString="0" FontSize="12"
+                               ToolTip.Tip="Largeur, en pixels du canevas"/>
+				<TextBlock Grid.Column="2" Classes="label" Text="×"/>
+				<NumericUpDown Grid.Column="4" Value="{Binding BoxHeight}"
+                               Minimum="{Binding MinBoxSize}" Maximum="{Binding MaxBoxSize}"
+                               Increment="10" FormatString="0" FontSize="12"
+                               ToolTip.Tip="Hauteur, en pixels du canevas"/>
+			</Grid>
+
+			<controls:MessageBar Text="{Binding Error}" Margin="0,6,0,0"/>
+		</StackPanel>
+	</ScrollViewer>
+</UserControl>

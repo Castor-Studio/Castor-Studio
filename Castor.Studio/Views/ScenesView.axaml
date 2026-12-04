@@ -670,9 +670,20 @@
 											<TextBlock Grid.Column="3" Text="{Binding Type}"
                                                        Foreground="{DynamicResource AppFg5}" FontSize="13"
                                                        VerticalAlignment="Center" Margin="0,0,8,0"/>
-											<!-- Loop button, visible for file sources only -->
+											<!-- Missing picture: shares the loop button's column, an image never loops -->
+											<Button Grid.Column="4"
+                                                    IsVisible="{Binding IsFileMissing}"
+                                                    Command="{Binding #ScenesRoot.DataContext.ReplaceImageFileCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Fichier introuvable : cliquez pour choisir l'image"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Padding="4,2" Cursor="Hand">
+												<TextBlock Text="⚠" FontSize="14" Foreground="{DynamicResource StatusWarningBrush}"/>
+											</Button>
+											<!-- Loop button, visible for media files only -->
 							<ToggleButton Grid.Column="4"
-                                                          IsVisible="{Binding IsFileSource}"
+                                                          IsVisible="{Binding IsLoopable}"
                                                           IsChecked="{Binding Loop, Mode=OneWay}"
                                                           Command="{Binding #ScenesRoot.DataContext.ToggleMediaLoopCommand}"
                                                           CommandParameter="{Binding}"
@@ -691,6 +702,26 @@
 												</ToggleButton.Styles>
 												<TextBlock Text="⟳" FontSize="14"/>
 											</ToggleButton>
+											<!-- Content and style, text sources only -->
+											<Button Grid.Column="4"
+                                                    IsVisible="{Binding HasTextStyle}"
+                                                    Content="✎"
+                                                    Click="OnEditTextSourceClick"
+                                                    ToolTip.Tip="{Binding TextEditLabel}"
+                                                    AutomationProperties.Name="{Binding TextEditLabel}"
+                                                    Background="Transparent" Foreground="{DynamicResource AppFg4}"
+                                                    BorderThickness="0" FontSize="13" Padding="4,2"
+                                                    Cursor="Hand"/>
+											<!-- Color, opacity and size, color sources only -->
+											<Button Grid.Column="4"
+                                                    IsVisible="{Binding IsColorSource}"
+                                                    Content="✎"
+                                                    Click="OnEditColorSourceClick"
+                                                    ToolTip.Tip="Modifier la couleur"
+                                                    AutomationProperties.Name="Modifier la couleur"
+                                                    Background="Transparent" Foreground="{DynamicResource AppFg4}"
+                                                    BorderThickness="0" FontSize="13" Padding="4,2"
+                                                    Cursor="Hand"/>
 											<Button Grid.Column="5"
                                                     Content="✕"
                                                     Background="Transparent" Foreground="{DynamicResource AppFg5}"

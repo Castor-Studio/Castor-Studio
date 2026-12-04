@@ -20,6 +20,7 @@ using CastorApplication.Services.Streaming;
 using CastorApplication.Services.Streaming.Twitch;
 using CastorApplication.Services.Streaming.YouTube;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Multicam;
 using CastorApplication.ViewModels.Scenes;
 using CastorApplication.ViewModels.Settings;
@@ -56,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<VideoCanvasResolutionResolver>();
         services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
         services.AddSingleton<IThemeService, AvaloniaThemeService>();
+        services.AddSingleton<IFontCatalog, AvaloniaFontCatalog>();
         services.AddSingleton<IDockChromeService, AvaloniaDockChromeService>();
         services.AddSingleton<DockLayoutService>();
         services.AddSingleton<StatusMessageService>();
@@ -84,6 +86,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRtmpDiscoveryService, RtmpDiscoveryService>();
         services.AddSingleton<IAddSourceDialogViewModelFactory, AddSourceDialogViewModelFactory>();
         services.AddSingleton<StudioWorkspaceViewModel>();
+        services.AddSingleton(CustomSourceCatalog.Builtin);
+        services.AddSingleton(provider => new CustomSourceHost(
+            provider.GetRequiredService<StudioWorkspaceViewModel>(),
+            provider.GetRequiredService<ISourceRuntime>(),
+            provider.GetRequiredService<CustomSourceCatalog>(),
+            new CustomSourceStateStore(CustomSourceStateStore.DefaultPath)));
 
         services.AddSingleton<GeneralSettingsViewModel>();
         services.AddSingleton<VideoSettingsViewModel>(provider =>
@@ -121,7 +129,9 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<SettingsService>(),
             provider.GetRequiredService<VideoCanvasResolutionResolver>(),
             provider.GetRequiredService<StatusMessageService>(),
-            SceneCollectionService.DefaultCollectionPath
+            SceneCollectionService.DefaultCollectionPath,
+            provider.GetRequiredService<IFontCatalog>(),
+            provider.GetRequiredService<CustomSourceHost>()
         ));
 
         services.AddSingleton(provider => new MulticamViewModel(
@@ -132,7 +142,8 @@ public static class ServiceCollectionExtensions
         ));
         services.AddSingleton(provider => new StudioDockViewModel(
             provider.GetRequiredService<StudioViewModel>(),
-            provider.GetRequiredService<DockLayoutService>()
+            provider.GetRequiredService<DockLayoutService>(),
+            provider.GetRequiredService<CustomSourceHost>()
         ));
 
         services.AddSingleton(provider => new MainViewModel(
@@ -144,7 +155,8 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<StudioWorkspaceViewModel>(),
             provider.GetRequiredService<IClassicDesktopStyleApplicationLifetime>(),
             provider.GetRequiredService<StatusMessageService>(),
-            provider.GetRequiredService<IUnsavedScenesDialogService>()
+            provider.GetRequiredService<IUnsavedScenesDialogService>(),
+            provider.GetRequiredService<CustomSourceHost>()
         ));
     }
 

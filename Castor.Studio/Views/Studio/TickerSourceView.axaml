@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.TickerSourceView"
+             x:DataType="vm:TickerSourceViewModel">
+
+	<!-- The controls of a ticker, under the text it shows (CustomSourcePaneView): the rotation,
+	     then the list of messages, edited live. Buttons used during a live are at least 32 px
+	     square (M7). Radio buttons carry no GroupName: two tickers' docks open at once would
+	     otherwise share one group. -->
+	<UserControl.Styles>
+		<Style Selector="Button.ticker">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.ticker.main">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Button.icon">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="Width" Value="32"/>
+			<Setter Property="Height" Value="32"/>
+			<Setter Property="Padding" Value="0"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.icon:disabled">
+			<Setter Property="Opacity" Value="0.35"/>
+		</Style>
+		<!-- The theme fills a disabled button; an icon button stays bare, only faded. -->
+		<Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="Transparent"/>
+		</Style>
+		<Style Selector="Border.message">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="6,4"/>
+		</Style>
+		<Style Selector="Border.message.current">
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+		</Style>
+		<Style Selector="RadioButton.segment">
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="FontSize" Value="12"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+		<Style Selector="NumericUpDown">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FormatString" Value="0"/>
+			<Setter Property="Increment" Value="1"/>
+			<Setter Property="Minimum" Value="1"/>
+			<Setter Property="Maximum" Value="3600"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<!-- The rotation. -->
+		<UniformGrid Rows="1">
+			<Button Classes="ticker" Margin="0,0,3,0" Content="◀  Précédent"
+			        Command="{Binding PreviousCommand}" IsEnabled="{Binding CanMove}"/>
+			<Button Classes="ticker main" Margin="3,0,3,0" Content="{Binding PauseLabel}"
+			        Command="{Binding TogglePauseCommand}"/>
+			<Button Classes="ticker" Margin="3,0,0,0" Content="Suivant  ▶"
+			        Command="{Binding NextCommand}" IsEnabled="{Binding CanMove}"/>
+		</UniformGrid>
+		<TextBlock Text="{Binding Status}" Classes="label" HorizontalAlignment="Center"/>
+
+		<!-- Adding a message: Entrée or the button. -->
+		<Grid ColumnDefinitions="*, 6, Auto">
+			<TextBox Grid.Column="0" Classes="field" Text="{Binding NewMessage}" PlaceholderText="Nouveau message"
+			         AutomationProperties.Name="Nouveau message">
+				<TextBox.KeyBindings>
+					<KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/>
+				</TextBox.KeyBindings>
+			</TextBox>
+			<Button Grid.Column="2" Classes="ticker main" Content="Ajouter" Command="{Binding AddCommand}"
+			        IsEnabled="{Binding CanAdd}"/>
+		</Grid>
+
+		<!-- The list, in the order it rotates in sequence. The message on screen is outlined. -->
+		<ItemsControl ItemsSource="{Binding Messages}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<StackPanel Spacing="4"/>
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="vm:TickerMessageViewModel">
+					<Border Classes="message" Classes.current="{Binding IsCurrent}">
+						<Grid ColumnDefinitions="Auto, *, Auto, Auto, Auto, Auto" RowDefinitions="Auto, Auto">
+							<CheckBox Grid.Row="0" Grid.Column="0" IsChecked="{Binding Enabled}" MinWidth="0" Margin="0,0,4,0"
+							          ToolTip.Tip="Actif : passe dans la rotation" AutomationProperties.Name="Message actif"/>
+							<TextBox Grid.Row="0" Grid.Column="1" Classes="field" Text="{Binding Text}" TextWrapping="Wrap"
+							         VerticalContentAlignment="Center"
+							         AutomationProperties.Name="Texte du message"/>
+							<Button Grid.Row="0" Grid.Column="2" Classes="icon" Content="▶" Margin="4,0,0,0"
+							        Command="{Binding ShowNowCommand}" IsEnabled="{Binding CanShow}"
+							        ToolTip.Tip="Afficher maintenant" AutomationProperties.Name="Afficher maintenant"/>
+							<Button Grid.Row="0" Grid.Column="3" Classes="icon" Content="▲"
+							        Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+							        ToolTip.Tip="Monter" AutomationProperties.Name="Monter"/>
+							<Button Grid.Row="0" Grid.Column="4" Classes="icon" Content="▼"
+							        Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+							        ToolTip.Tip="Descendre" AutomationProperties.Name="Descendre"/>
+							<Button Grid.Row="0" Grid.Column="5" Classes="icon" Content="✕"
+							        Command="{Binding RemoveCommand}"
+							        ToolTip.Tip="Supprimer" AutomationProperties.Name="Supprimer le message"/>
+							<StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+								<TextBlock Text="Durée (s)" Classes="label"/>
+								<!-- No spinner: typed, or the mouse wheel; the room goes to the placeholder. -->
+								<NumericUpDown Width="100" Value="{Binding DurationSeconds}" PlaceholderText="Par défaut"
+								               ShowButtonSpinner="False"
+								               AutomationProperties.Name="Durée du message en secondes"
+								               ToolTip.Tip="Vide : la durée par défaut"/>
+							</StackPanel>
+						</Grid>
+					</Border>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+
+		<Expander Header="Réglages" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="8">
+				<Grid ColumnDefinitions="*, Auto">
+					<TextBlock Grid.Column="0" Text="Durée de chaque message (s)" Classes="label"/>
+					<NumericUpDown Grid.Column="1" Width="110" Value="{Binding DurationSeconds}"
+					               AutomationProperties.Name="Durée de chaque message en secondes"/>
+				</Grid>
+
+				<StackPanel Spacing="2">
+					<TextBlock Text="Ordre" Classes="label"/>
+					<StackPanel Orientation="Horizontal" Spacing="6">
+						<RadioButton Classes="segment" Content="Dans l'ordre" IsChecked="{Binding IsSequential}"/>
+						<RadioButton Classes="segment" Content="Aléatoire" IsChecked="{Binding IsShuffled}"/>
+					</StackPanel>
+				</StackPanel>
+
+				<Grid ColumnDefinitions="*, 6, 90" RowDefinitions="Auto, Auto">
+					<TextBlock Grid.Row="0" Grid.Column="0" Text="Préfixe" Classes="label"/>
+					<TextBlock Grid.Row="0" Grid.Column="2" Text="Séparateur" Classes="label"/>
+					<TextBox Grid.Row="1" Grid.Column="0" Classes="field" Text="{Binding Prefix}" PlaceholderText="INFO"
+					         AutomationProperties.Name="Préfixe"/>
+					<TextBox Grid.Row="1" Grid.Column="2" Classes="field" Text="{Binding Separator}"
+					         AutomationProperties.Name="Séparateur"/>
+				</Grid>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>

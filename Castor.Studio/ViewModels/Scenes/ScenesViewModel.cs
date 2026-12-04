@@ -8,6 +8,7 @@ using CastorApplication.Services;
 using CastorApplication.Services.Dialogs;
 using CastorApplication.Services.Studio;
 using CastorApplication.Services.Settings;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Studio;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -27,6 +28,10 @@ public partial class ScenesViewModel : ViewModelBase
     private readonly ISceneTransferDialogService _transferDialogService;
     private readonly SettingsService? _settingsService;
     private readonly VideoCanvasResolutionResolver _resolutionResolver;
+    private readonly IFontCatalog? _fonts;
+    private readonly CustomSourceHost? _customSourceHost;
+
+    private CustomSourceCatalog CustomSources => _customSourceHost?.Catalog ?? CustomSourceCatalog.Builtin;
     private readonly string? _savedScenesPath;
     // The scenes as last read from or written to _savedScenesPath, in the file's own format:
     // anything the file would not keep (selection, live state) is not a change worth saving.
@@ -65,6 +70,10 @@ public partial class ScenesViewModel : ViewModelBase
     private SceneItemViewModel? _observedSourcesScene;
     [ObservableProperty] private SourceItemViewModel? _sourceBeingRenamed;
     [ObservableProperty] private string _renameSourceName = "";
+    // The text source whose content and style are being edited, if any.
+    [ObservableProperty] private TextSourceEditorViewModel? _textSourceEditor;
+    // The color source being edited, if any.
+    [ObservableProperty] private ColorSourceEditorViewModel? _colorSourceEditor;
 
     public IReadOnlyList<SourceListOption> SourceSortOptions { get; } =
     [
@@ -79,7 +88,11 @@ public partial class ScenesViewModel : ViewModelBase
         SourceListOption.ForFilter("Toutes", SourceListFilter.All),
         SourceListOption.ForFilter("Vidéo", SourceListFilter.Video),
         SourceListOption.ForFilter("Audio", SourceListFilter.Audio),
-        SourceListOption.ForFilter("Média", SourceListFilter.Media)
+        SourceListOption.ForFilter("Média", SourceListFilter.Media),
+        SourceListOption.ForFilter("Texte", SourceListFilter.Text),
+        SourceListOption.ForFilter("Image", SourceListFilter.Image),
+        SourceListOption.ForFilter("Couleur", SourceListFilter.Color),
+        SourceListOption.ForFilter("Personnalisées", SourceListFilter.Custom)
     ];
 
     public bool IsSourceListCustomized => SourceSort != SourceListSort.SceneOrder || SourceFilter != SourceListFilter.All;
@@ -180,10 +193,14 @@ public partial class ScenesViewModel : ViewModelBase
         SettingsService? settingsService = null,
         VideoCanvasResolutionResolver? resolutionResolver = null,
         StatusMessageService? messages = null,
-        string? savedScenesPath = null)
+        string? savedScenesPath = null,
+        IFontCatalog? fonts = null,
+        CustomSourceHost? customSourceHost = null)
     {
         SceneIoStatus = (messages ?? new StatusMessageService()).Create();
         _savedScenesPath = savedScenesPath;
+        _fonts = fonts;
+        _customSourceHost = customSourceHost;
         _transferDialogService = transferDialogService;
         _workspace = workspace;
         _previewRuntime = previewRuntime;
@@ -319,6 +336,8 @@ public partial class ScenesViewModel : ViewModelBase
     private void ObserveSources(SceneItemViewModel? scene)
     {
         EndSourceRename();
+        TextSourceEditor = null;
+        ColorSourceEditor = null;
         if (_observedSourcesScene != null)
             _observedSourcesScene.Sources.CollectionChanged -= OnSelectedSceneSourcesChanged;
         _observedSourcesScene = scene;
@@ -635,9 +654,18 @@ public partial class ScenesViewModel : ViewModelBase
             var firstSourceFailure = "";
             var layoutFailures = 0;
             var firstLayoutFailure = "";
+            var missingFonts = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            var missingImages = 0;
             foreach (var definition in imported)
             {
                 var importedSources = NormalizeImportedSources(definition.Sources, ref skipped);
+                // The engine draws a missing font with a replacement: the source still loads, the
+                // operator is told why it looks different.
+                foreach (var font in importedSources
+                             .Select(source => source.Text?.FontFamily)
+                             .OfType<string>()
+                             .Where(font => _fonts?.Families.Count > 0 && !_fonts.IsInstalled(font)))
+                    missingFonts.Add(font);
                 definition.Sources = [];
 
                 var result = _sceneRuntime.CreateScene(definition.Id, definition.Name);
@@ -677,7 +705,15 @@ public partial class ScenesViewModel : ViewModelBase
                         if (firstLayoutFailure.Length == 0) firstLayoutFailure = layoutResult.Message;
                     }
                 }
-                _workspace.AddScene(definition);
+                var scene = _workspace.AddScene(definition);
+                // A moved or deleted picture keeps its source: it is flagged so the operator can
+                // point it at the file again, instead of rebuilding the scene.
+                foreach (var source in scene.Sources.Where(source =>
+                             source.IsImageSource && !File.Exists(source.OriginPath)))
+                {
+                    source.IsFileMissing = true;
+                    missingImages++;
+                }
                 importedCount++;
             }
 
@@ -687,6 +723,10 @@ public partial class ScenesViewModel : ViewModelBase
             if (sourceFailures > 0) details.Add($"{sourceFailures} source(s) refusée(s) ({firstSourceFailure})");
             if (layoutFailures > 0)
                 details.Add($"{layoutFailures} source(s) non replacée(s) ({firstLayoutFailure})");
+            if (missingFonts.Count > 0)
+                details.Add($"police(s) absente(s) de cet ordinateur, remplacée(s) à l'affichage : {string.Join(", ", missingFonts)}");
+            if (missingImages > 0)
+                details.Add($"{missingImages} image(s) introuvable(s), à choisir de nouveau depuis la liste des sources");
             // Anything left behind has to be read before it goes away: it stays like an error.
             // Restoring the saved scenes at startup only speaks up when something was left behind.
             if (details.Count > 0)
@@ -733,8 +773,93 @@ public partial class ScenesViewModel : ViewModelBase
             case AddSourceResult.Network network:
                 AddNetworkCamera(SelectedScene, network.Name, network.Url);
                 break;
+            case AddSourceResult.Text text:
+                AddTextSource(SelectedScene, text.Name, text.Content);
+                break;
+            case AddSourceResult.Image:
+                await AddImageSourceAsync();
+                break;
+            case AddSourceResult.ColorFill fill:
+                AddColorSource(SelectedScene, fill.Name, fill.Color);
+                break;
+            case AddSourceResult.Custom custom:
+                AddCustomSource(SelectedScene, custom.TypeKey);
+                break;
         }
     }
+
+    // A new file for an image in place: the source keeps its name, its layer and its frame.
+    // This is also how an image whose file went missing gets one again.
+    [RelayCommand]
+    private async Task ReplaceImageFile(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsImageSource) return;
+
+        var path = await _filePickerService.PickImageFileAsync();
+        if (path == null) return;
+
+        var result = _sourceRuntime.UpdateImageSource(scene.Id, source.Id, path, source.UnloadWhenHidden);
+        if (!result.IsSuccess)
+        {
+            SourceOperationStatus = result.Message;
+            return;
+        }
+
+        source.OriginPath = path;
+        source.OriginLabel = Path.GetFileName(path);
+        source.IsFileMissing = false;
+        SourceOperationStatus = "";
+        // The new picture may not have the old one's size: the frames are read again.
+        Composition.Refresh();
+    }
+
+    [RelayCommand]
+    private void ToggleImageUnload(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsImageSource) return;
+
+        var unload = !source.UnloadWhenHidden;
+        var result = _sourceRuntime.UpdateImageSource(scene.Id, source.Id, source.OriginPath, unload);
+        if (!result.IsSuccess)
+        {
+            SourceOperationStatus = result.Message;
+            return;
+        }
+
+        source.UnloadWhenHidden = unload;
+        SourceOperationStatus = "";
+    }
+
+    [RelayCommand]
+    private void BeginEditTextSource(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.HasTextStyle) return;
+
+        TextSourceEditor = new TextSourceEditorViewModel(_sourceRuntime, scene.Id, source, _fonts);
+    }
+
+    // A custom source is controlled from its panel on the Studio page.
+    [RelayCommand]
+    private void ShowCustomSourcePanel(SourceItemViewModel source) => _customSourceHost?.RequestPanel(source);
+
+    [RelayCommand]
+    private void EndEditTextSource() => TextSourceEditor = null;
+
+    [RelayCommand]
+    private void BeginEditColorSource(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsColorSource) return;
+
+        ColorSourceEditor = new ColorSourceEditorViewModel(
+            _sourceRuntime, scene.Id, source, BaseCanvasWidth, BaseCanvasHeight);
+    }
+
+    [RelayCommand]
+    private void EndEditColorSource() => ColorSourceEditor = null;
 
     [RelayCommand]
     private void RemoveSource(SourceItemViewModel source)
@@ -750,6 +875,8 @@ public partial class ScenesViewModel : ViewModelBase
         }
 
         scene.Sources.Remove(source);
+        if (TextSourceEditor?.Source == source) TextSourceEditor = null;
+        if (ColorSourceEditor?.Source == source) ColorSourceEditor = null;
         SourceOperationStatus = SyncSourceOrder(scene);
     }
 
@@ -933,7 +1060,7 @@ public partial class ScenesViewModel : ViewModelBase
     private void ToggleMediaLoop(SourceItemViewModel source)
     {
         var scene = SelectedScene;
-        if (scene == null || !source.IsFileSource) return;
+        if (scene == null || !source.IsLoopable) return;
 
         var loop = !source.Loop;
         var result = _sourceRuntime.SetMediaLoop(scene.Id, source.Id, loop);
@@ -966,6 +1093,25 @@ public partial class ScenesViewModel : ViewModelBase
         };
         AddSource(SelectedScene, definition,
             new SourceAddRequest.Media(definition.Id, definition.Name, path, definition.Loop));
+    }
+
+    private async Task AddImageSourceAsync()
+    {
+        if (SelectedScene == null) return;
+        var path = await _filePickerService.PickImageFileAsync();
+        if (path == null || SelectedScene == null) return;
+
+        var definition = new SourceDefinition
+        {
+            Name = Path.GetFileNameWithoutExtension(path),
+            Kind = SourceKind.Image,
+            Color = "#34d399",
+            Origin = SourceOrigin.File,
+            OriginLabel = Path.GetFileName(path),
+            OriginPath = path
+        };
+        AddSource(SelectedScene, definition,
+            new SourceAddRequest.Image(definition.Id, definition.Name, path, definition.UnloadWhenHidden));
     }
 
     private void AddHardwareVideo(SceneItemViewModel scene, CaptureSourceOption option)
@@ -1014,11 +1160,68 @@ public partial class ScenesViewModel : ViewModelBase
         AddSource(scene, definition, new SourceAddRequest.Network(definition.Id, definition.Name, url));
     }
 
+    private void AddTextSource(SceneItemViewModel scene, string name, string content)
+    {
+        var settings = TextSourceSettings.Default with { Text = content };
+        var definition = new SourceDefinition
+        {
+            Name = name,
+            Kind = SourceKind.Text,
+            Color = "#fbbf24",
+            Origin = SourceOrigin.Text,
+            OriginLabel = "Texte",
+            Text = settings
+        };
+        AddSource(scene, definition, new SourceAddRequest.Text(definition.Id, definition.Name, settings));
+    }
+
+    // A new color fills the canvas: it is meant as a background until resized.
+    private void AddColorSource(SceneItemViewModel scene, string name, string color)
+    {
+        var settings = ColorSourceSettings.ForCanvas(BaseCanvasWidth, BaseCanvasHeight, color);
+        var definition = new SourceDefinition
+        {
+            Name = name,
+            Kind = SourceKind.Color,
+            Color = "#f472b6",
+            Origin = SourceOrigin.Color,
+            OriginLabel = "Couleur",
+            ColorFill = settings
+        };
+        AddSource(scene, definition, new SourceAddRequest.ColorFill(definition.Id, definition.Name, settings));
+    }
+
+    // The engine gets a plain text source. It starts on the kind's name, and the custom source
+    // host replaces it with the computed text as soon as the source is in the scene.
+    private void AddCustomSource(SceneItemViewModel scene, string typeKey)
+    {
+        if (CustomSources.Find(typeKey) is not { } type) return;
+
+        var style = TextSourceSettings.Default with { Text = type.Label };
+        var definition = new SourceDefinition
+        {
+            Name = type.Label,
+            Kind = SourceKind.Custom,
+            Color = "#22d3ee",
+            Origin = SourceOrigin.Custom,
+            OriginLabel = type.Label,
+            Text = style,
+            Custom = new CustomSourceDefinition { Type = type.Key }
+        };
+        AddSource(scene, definition, new SourceAddRequest.Text(definition.Id, definition.Name, style));
+    }
+
     // A device that is not plugged in is still recreated, like OBS does: the source keeps its
     // place and its layout, and shows nothing while the device is missing.
     private static SourceAddRequest CreateImportRequest(SourceDefinition source) => source.Origin switch
     {
         SourceOrigin.Network => new SourceAddRequest.Network(source.Id, source.Name, source.OriginPath),
+        SourceOrigin.Text or SourceOrigin.Custom =>
+            new SourceAddRequest.Text(source.Id, source.Name, source.Text ?? TextSourceSettings.Default),
+        SourceOrigin.File when source.Kind == SourceKind.Image =>
+            new SourceAddRequest.Image(source.Id, source.Name, source.OriginPath, source.UnloadWhenHidden),
+        SourceOrigin.Color => new SourceAddRequest.ColorFill(source.Id, source.Name,
+            source.ColorFill ?? ColorSourceSettings.Default),
         SourceOrigin.HardwareVideo => new SourceAddRequest.Video(source.Id, source.Name, new CaptureSourceOption(
             source.OriginPath, source.OriginLabel, source.VideoCaptureKind!.Value, source.OriginPath)),
         SourceOrigin.HardwareAudio => new SourceAddRequest.Audio(source.Id, source.Name, new AudioSourceOption(
@@ -1091,9 +1294,45 @@ public partial class ScenesViewModel : ViewModelBase
                 continue;
             }
 
+            if (source.Origin == SourceOrigin.Text)
+            {
+                source.Kind = SourceKind.Text;
+                source.Text = (source.Text ?? TextSourceSettings.Default).Normalized();
+                normalized.Add(source);
+                continue;
+            }
+
+            // A custom source is a text whose content Castor computes. One that lost what kind it
+            // is keeps its last text as a plain one rather than being dropped.
+            if (source.Origin == SourceOrigin.Custom)
+            {
+                var isCustom = source.Custom is { Type.Length: > 0 };
+                source.Kind = isCustom ? SourceKind.Custom : SourceKind.Text;
+                source.Origin = isCustom ? SourceOrigin.Custom : SourceOrigin.Text;
+                if (!isCustom) source.Custom = null;
+                source.Text = (source.Text ?? TextSourceSettings.Default).Normalized();
+                normalized.Add(source);
+                continue;
+            }
+
+            // A color has nothing to open: what it paints travels with it.
+            if (source.Origin == SourceOrigin.Color)
+            {
+                source.Kind = SourceKind.Color;
+                source.ColorFill = (source.ColorFill ?? ColorSourceSettings.Default).Normalized();
+                normalized.Add(source);
+                continue;
+            }
+
             if (source.Origin != SourceOrigin.File)
             {
                 skipped++;
+                continue;
+            }
+
+            if (source.Kind == SourceKind.Image)
+            {
+                normalized.Add(source);
                 continue;
             }
 

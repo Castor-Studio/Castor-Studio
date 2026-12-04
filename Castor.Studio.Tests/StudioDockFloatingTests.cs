@@ -5,7 +5,7 @@ using Dock.Model.Core;
 
 namespace Castor.Studio.Tests;
 
-public sealed class StudioDockFloatingTests
+public sealed partial class StudioDockFloatingTests
 {
     [Fact]
     public void Every_studio_panel_can_be_detached()
@@ -225,6 +225,9 @@ public sealed class StudioDockFloatingTests
             // What an older build wrote: the preview as a document, in a document dock the user resized.
             var writer = new StudioDockFactory(null, () => new FakeHostWindow());
             var legacy = writer.CreateLayout();
+            // Without custom sources the preview sits right in the column, as it did back then.
+            writer.InitLayout(legacy);
+            writer.CollapseEmptyCustomSourcesDock(legacy);
             var column = (IDock)legacy.VisibleDockables!.Single();
             var previewDockIndex = column.VisibleDockables!.IndexOf(
                 column.VisibleDockables.Single(dockable => dockable.Id == StudioDockIds.PreviewDock));

@@ -1,5 +1,6 @@
 using CastorApplication.Models.Studio;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Scenes;
 
 namespace Castor.Studio.Tests;
@@ -40,7 +41,9 @@ public sealed class AddSourceDialogViewModelTests
 
         await viewModel.Refresh(CancellationToken.None);
 
-        Assert.Equal(7, viewModel.Categories.Count);
+        // The app's own custom sources (the timer) come last.
+        Assert.Equal(10, viewModel.Categories.Count);
+        Assert.Equal(AddSourceCategoryKind.Custom, viewModel.Categories[^1].Kind);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Monitors).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Windows).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Cameras).Count);
@@ -50,7 +53,7 @@ public sealed class AddSourceDialogViewModelTests
     }
 
     [Fact]
-    public async Task Search_filters_current_category_and_files_expose_one_media_choice()
+    public async Task Search_filters_current_category_and_files_expose_media_and_image_choices()
     {
         var runtime = new FakeSourceRuntime
         {
@@ -69,8 +72,33 @@ public sealed class AddSourceDialogViewModelTests
         viewModel.SearchText = "";
         viewModel.SelectCategoryCommand.Execute(
             viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Files));
-        var media = Assert.Single(viewModel.VisibleItems);
-        Assert.IsType<AddSourceResult.Media>(media.FixedResult);
+        Assert.Collection(viewModel.VisibleItems,
+            media => Assert.IsType<AddSourceResult.Media>(media.FixedResult),
+            image => Assert.IsType<AddSourceResult.Image>(image.FixedResult));
+
+        viewModel.SearchText = "png";
+        Assert.IsType<AddSourceResult.Image>(Assert.Single(viewModel.VisibleItems).FixedResult);
+    }
+
+    [Fact]
+    public void Custom_sources_get_a_category_of_their_own_once_there_is_one_to_offer()
+    {
+        var none = new AddSourceDialogViewModel(new FakeSourceRuntime(), null, customSources: new CustomSourceCatalog([]));
+        Assert.DoesNotContain(none.Categories, category => category.Kind == AddSourceCategoryKind.Custom);
+
+        var viewModel = new AddSourceDialogViewModel(new FakeSourceRuntime(), null, customSources: CounterSource.Catalog);
+        AddSourceResult? result = null;
+        viewModel.CloseRequested += closed => result = closed;
+
+        viewModel.SelectCategoryCommand.Execute(
+            viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Custom));
+        var counter = Assert.Single(viewModel.VisibleItems);
+        Assert.Equal("Compteur", counter.Title);
+        Assert.Equal("Compte ce qu'on lui dit", counter.Detail);
+        viewModel.SelectedItem = counter;
+        viewModel.ConfirmCommand.Execute(null);
+
+        Assert.Equal(new AddSourceResult.Custom(CounterSource.Key), result);
     }
 
     [Fact]
@@ -104,6 +132,64 @@ public sealed class AddSourceDialogViewModelTests
         Assert.False(viewModel.CanConfirm);
         viewModel.NetworkUrl = "rtmp://192.168.1.20/live/camera";
         Assert.True(viewModel.CanConfirm);
+    }
+
+    [Fact]
+    public void Text_needs_content_and_falls_back_to_a_default_name()
+    {
+        var viewModel = new AddSourceDialogViewModel(new FakeSourceRuntime(), null);
+        viewModel.SelectCategoryCommand.Execute(
+            viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Text));
+        AddSourceResult? result = null;
+        viewModel.CloseRequested += closed => result = closed;
+
+        Assert.True(viewModel.IsTextCategory);
+        Assert.False(viewModel.IsListCategory);
+        Assert.False(viewModel.IsNetworkCategory);
+        // The field starts filled, so the source shows something on the preview right away.
+        Assert.True(viewModel.CanConfirm);
+
+        viewModel.TextContent = "   ";
+        Assert.False(viewModel.CanConfirm);
+        viewModel.ConfirmCommand.Execute(null);
+        Assert.Null(result);
+
+        viewModel.TextContent = "Pause\nOn revient vite";
+        viewModel.ConfirmCommand.Execute(null);
+
+        var text = Assert.IsType<AddSourceResult.Text>(result);
+        Assert.Equal("Texte", text.Name);
+        Assert.Equal("Pause\nOn revient vite", text.Content);
+    }
+
+    [Fact]
+    public void Color_needs_a_valid_color_and_falls_back_to_a_default_name()
+    {
+        var viewModel = new AddSourceDialogViewModel(new FakeSourceRuntime(), null);
+        viewModel.SelectCategoryCommand.Execute(
+            viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Color));
+        AddSourceResult? result = null;
+        viewModel.CloseRequested += closed => result = closed;
+
+        Assert.True(viewModel.IsColorCategory);
+        Assert.False(viewModel.IsListCategory);
+        Assert.False(viewModel.IsNetworkCategory);
+        // The field starts on a valid color, so one click adds a background.
+        Assert.True(viewModel.CanConfirm);
+
+        viewModel.ColorValue = "#12";
+        Assert.False(viewModel.CanConfirm);
+        viewModel.ConfirmCommand.Execute(null);
+        Assert.Null(result);
+
+        viewModel.SetColorValueCommand.Execute("#00B140");
+        Assert.Equal("#00B140", viewModel.ColorPreview);
+        viewModel.ColorValue = "0f0";
+        viewModel.ConfirmCommand.Execute(null);
+
+        var color = Assert.IsType<AddSourceResult.ColorFill>(result);
+        Assert.Equal("Couleur", color.Name);
+        Assert.Equal("#00FF00", color.Color);
     }
 
     [Theory]
@@ -247,6 +333,10 @@ public sealed class AddSourceDialogViewModelTests
 
         public SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId) => SourceRuntimeResult.Success();
         public SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible) => throw new NotSupportedException();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName) =>
             SourceRuntimeResult.Success(requestedName);
         public SourceOrderResult GetSourceOrder(Guid sceneId) => SourceOrderResult.Success([]);

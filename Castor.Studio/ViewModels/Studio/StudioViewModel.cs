@@ -382,6 +382,7 @@ public partial class StudioViewModel : ViewModelBase
         RecordError = messages.Create();
         StreamError = messages.Create();
         _workspace = workspace;
+        _workspace.LiveClock = _liveClock;
         _previewRuntime = previewRuntime;
         _recordingRuntime = recordingRuntime;
         _streamingRuntime = streamingRuntime;

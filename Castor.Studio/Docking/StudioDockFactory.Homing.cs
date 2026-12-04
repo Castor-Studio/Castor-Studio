@@ -152,7 +152,7 @@ public sealed partial class StudioDockFactory
             return;
         }
 
-        if (dockable.Id is { Length: > 0 } id && Homes.TryGetValue(id, out var slot))
+        if (TryGetHome(dockable.Id, out var slot))
         {
             if (EnsureHome(slot.ParentId, main) is not { } container)
             {
@@ -160,8 +160,8 @@ public sealed partial class StudioDockFactory
             }
 
             // collapse:false - collapsing the emptied floating root would close the very window
-            // whose Closing handler this runs inside.
-            RemoveDockable(dockable, collapse: false);
+            // whose Closing handler this runs inside. A panel that was hidden has no owner left.
+            if (dockable.Owner is not null) RemoveDockable(dockable, collapse: false);
             Insert(container, dockable, slot.Order);
             return;
         }
@@ -328,7 +328,20 @@ public sealed partial class StudioDockFactory
     }
 
     private int OrderOf(IDockable dockable)
-        => dockable.Id is { Length: > 0 } id && Homes.TryGetValue(id, out var slot) ? slot.Order : int.MaxValue;
+        => TryGetHome(dockable.Id, out var slot) ? slot.Order : int.MaxValue;
+
+    // Every panel of the default layout has its place in it. A custom source's panel is not part
+    // of it, but they all share one: the custom sources dock, after the ones already there.
+    private bool TryGetHome(string? id, out HomeSlot slot)
+    {
+        if (id is { Length: > 0 } && Homes.TryGetValue(id, out slot))
+        {
+            return true;
+        }
+
+        slot = new HomeSlot(StudioDockIds.CustomSourcesDock, int.MaxValue - 1);
+        return StudioDockIds.IsCustomSourcePanel(id);
+    }
 
     private static Dictionary<string, HomeSlot> BuildHomes(IRootDock template)
     {

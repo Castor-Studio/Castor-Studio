@@ -10,6 +10,7 @@
              xmlns:shellVm="using:CastorApplication.ViewModels.Shell"
              xmlns:shellViews="using:CastorApplication.Views.Shell"
              xmlns:docking="using:CastorApplication.Docking"
+             xmlns:customVm="using:CastorApplication.ViewModels.CustomSources"
              xmlns:studioViews="using:CastorApplication.Views.Studio"
              xmlns:mcViews="using:CastorApplication.Views.Multicam"
              x:Class="CastorApplication.App"
@@ -35,6 +36,18 @@
         <DataTemplate DataType="{x:Type docking:SceneSelectorTool}"><studioViews:SceneSelectorPaneView DataContext="{Binding Context}"/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:StatusTool}"><studioViews:StatusPaneView DataContext="{Binding Context}"/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:StreamControlsTool}"><studioViews:StreamControlsPaneView DataContext="{Binding Context}"/></DataTemplate>
+        <!-- The controls of each custom source kind, inside its panel (CustomSourcePaneView). -->
+        <DataTemplate DataType="{x:Type customVm:TimerSourceViewModel}"><studioViews:TimerSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:ScoreSourceViewModel}"><studioViews:ScoreSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:ClockSourceViewModel}"><studioViews:ClockSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:CounterSourceViewModel}"><studioViews:CounterSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:TickerSourceViewModel}"><studioViews:TickerSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:LowerThirdSourceViewModel}"><studioViews:LowerThirdSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:QuickMessageSourceViewModel}"><studioViews:QuickMessageSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:SessionDurationSourceViewModel}"><studioViews:SessionDurationSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:RoundsSourceViewModel}"><studioViews:RoundsSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:LapTimerSourceViewModel}"><studioViews:LapTimerSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type docking:CustomSourceTool}"><studioViews:CustomSourcePaneView DataContext="{Binding Context}"/></DataTemplate>
     </Application.DataTemplates>
 
     <Application.Resources>

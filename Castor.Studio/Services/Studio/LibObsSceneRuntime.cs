@@ -17,7 +17,10 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         ObsSource Source,
         ObsSceneItem Item,
         bool IsMedia,
-        bool ProvidesVideo)
+        bool ProvidesVideo,
+        bool IsText = false,
+        bool IsImage = false,
+        bool IsColor = false)
     {
         // libobs knows a single crop: the operator's and the zoom's are added up in it. What the
         // zoom added is kept to return one without the other.
@@ -290,7 +293,10 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                     source,
                     item,
                     request is SourceAddRequest.Media,
-                    request is not SourceAddRequest.Audio));
+                    request is not SourceAddRequest.Audio,
+                    request is SourceAddRequest.Text,
+                    request is SourceAddRequest.Image,
+                    request is SourceAddRequest.ColorFill));
                 source = null;
                 item = null;
                 return SourceRuntimeResult.Success(effectiveName);
@@ -350,6 +356,81 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         }
     }
 
+    public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+            if (!source.IsText)
+                return SourceRuntimeResult.Failure("Seules les sources texte se modifient ainsi.");
+
+            try
+            {
+                using var data = TextSourceObsSettings.Create(settings);
+                source.Source.Update(data);
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Mise à jour du texte impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
+    public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden)
+    {
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+        if (string.IsNullOrWhiteSpace(filePath))
+            return SourceRuntimeResult.Failure("Le fichier de l'image est obligatoire.");
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+            if (!source.IsImage)
+                return SourceRuntimeResult.Failure("Seules les sources image changent de fichier ainsi.");
+
+            try
+            {
+                using var settings = CreateImageSettings(filePath, unloadWhenHidden);
+                source.Source.Update(settings);
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Mise à jour de l'image impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
+    public SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible)
+    {
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+
+            try
+            {
+                source.Item.IsVisible = visible;
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Affichage impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
     public SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop)
     {
         if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
@@ -372,6 +453,32 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             catch (Exception exception)
             {
                 return SourceRuntimeResult.Failure($"Mise à jour impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
+    public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+            if (!source.IsColor)
+                return SourceRuntimeResult.Failure("Seules les sources couleur se modifient ainsi.");
+
+            try
+            {
+                using var data = CreateColorSettings(settings);
+                source.Source.Update(data);
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Mise à jour de la couleur impossible dans LibObs : {exception.Message}");
             }
         }
     }
@@ -2210,8 +2317,49 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             CreateMediaSourceSettings(media)),
         SourceAddRequest.Network network => ObsSource.CreateNetworkMediaSource(network.RequestedName,
             CreateNetworkMediaSourceSettings(network)),
+        SourceAddRequest.Text text => CreateTextSource(text),
+        SourceAddRequest.Image image => CreateImageSource(image),
+        SourceAddRequest.ColorFill fill => CreateColorSource(fill),
         _ => throw new NotSupportedException("Ce type de source n'est pas pris en charge.")
     };
+
+    private static ObsSource CreateTextSource(SourceAddRequest.Text text)
+    {
+        using var settings = TextSourceObsSettings.Create(text.Settings);
+        return ObsSource.Create(ObsKnownIds.Sources.TextGdiPlus, text.RequestedName, settings);
+    }
+
+    // OBS's image source (image-source plugin). Unlike a media file, a missing image is not
+    // refused: the source keeps its place and shows nothing until it is pointed at a file again.
+    private static ObsSource CreateImageSource(SourceAddRequest.Image image)
+    {
+        using var settings = CreateImageSettings(image.FilePath, image.UnloadWhenHidden);
+        return ObsSource.Create(ObsKnownIds.Sources.Image, image.RequestedName, settings);
+    }
+
+    private static ObsData CreateImageSettings(string filePath, bool unloadWhenHidden)
+    {
+        var settings = new ObsData();
+        settings.SetString("file", filePath);
+        settings.SetBool("unload", unloadWhenHidden);
+        return settings;
+    }
+
+    private static ObsSource CreateColorSource(SourceAddRequest.ColorFill fill)
+    {
+        using var settings = CreateColorSettings(fill.Settings);
+        return ObsSource.Create(ObsKnownIds.Sources.Color, fill.RequestedName, settings);
+    }
+
+    private static ObsData CreateColorSettings(ColorSourceSettings fill)
+    {
+        var normalized = fill.Normalized();
+        var settings = new ObsData();
+        settings.SetInt("color", normalized.ToObsColor());
+        settings.SetInt("width", normalized.Width);
+        settings.SetInt("height", normalized.Height);
+        return settings;
+    }
 
     private static void TryEnumerate(string category, Action enumerate, ICollection<string> failures)
     {

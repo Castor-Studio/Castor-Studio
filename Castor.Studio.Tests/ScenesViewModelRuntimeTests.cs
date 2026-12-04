@@ -4,6 +4,7 @@ using CastorApplication.Services;
 using CastorApplication.Services.Dialogs;
 using CastorApplication.Services.Settings;
 using CastorApplication.Services.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Scenes;
 using CastorApplication.ViewModels.Studio;
 
@@ -306,6 +307,108 @@ public sealed class ScenesViewModelRuntimeTests
     }
 
     [Fact]
+    public async Task Adding_a_text_source_sends_its_content_and_keeps_it_on_the_source()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime);
+        CreateScene(viewModel, "Scène");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Text("Titre", "Bonjour\nà tous"));
+
+        var request = Assert.IsType<SourceAddRequest.Text>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal("Bonjour\nà tous", request.Settings.Text);
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+        Assert.Equal("Titre", source.Name);
+        Assert.Equal(SourceKind.Text, source.Kind);
+        Assert.False(source.IsFileSource);
+        Assert.Equal("Texte", source.Type);
+        Assert.Equal(request.Settings, source.TextSettings);
+        // A scene holding only a text does not send black on air.
+        Assert.True(viewModel.SelectedScene.HasVideoSource);
+    }
+
+    [Fact]
+    public async Task Imported_text_source_is_recreated_with_its_style_and_reports_a_missing_font()
+    {
+        var style = TextSourceSettings.Default with { Text = "Score", FontFamily = "Police Absente", Bold = true };
+        var imported = new SceneDefinition
+        {
+            Name = "Match",
+            Sources = [new SourceDefinition { Name = "Titre", Origin = SourceOrigin.Text, Text = style }]
+        };
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), imported: [imported], sourceRuntime: sourceRuntime,
+            fonts: new FakeFontCatalog("Arial", "Segoe UI"));
+
+        await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+        var request = Assert.IsType<SourceAddRequest.Text>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal(style, request.Settings);
+        var source = Assert.Single(Assert.Single(viewModel.Scenes).Sources);
+        Assert.Equal(SourceKind.Text, source.Kind);
+        Assert.Equal(style, source.TextSettings);
+        // Still imported, but the operator is told why it looks different.
+        Assert.True(viewModel.SceneIoStatus.IsError);
+        Assert.Contains("Police Absente", viewModel.SceneIoStatus.Text);
+    }
+
+    [Fact]
+    public async Task Text_editor_applies_each_change_live_and_keeps_the_last_accepted_style_on_refusal()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime,
+            fonts: new FakeFontCatalog("Arial", "Segoe UI"));
+        CreateScene(viewModel, "Scène");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Text("Titre", "Bonjour"));
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+
+        viewModel.BeginEditTextSourceCommand.Execute(source);
+        var editor = Assert.IsType<TextSourceEditorViewModel>(viewModel.TextSourceEditor);
+        Assert.False(editor.IsFontMissing);
+
+        editor.Text = "Bonsoir";
+        editor.FontFamily = "Segoe UI";
+        editor.SetColorCommand.Execute("#F87171");
+
+        Assert.Equal(3, sourceRuntime.TextUpdates.Count);
+        Assert.Equal("Bonsoir", source.TextSettings!.Text);
+        Assert.Equal("Segoe UI", source.TextSettings.FontFamily);
+        Assert.Equal("#F87171", source.TextSettings.Color);
+
+        // A color being typed is not sent until it reads as one.
+        editor.Color = "#F87";
+        Assert.Equal(3, sourceRuntime.TextUpdates.Count);
+        Assert.NotEqual("", editor.Error);
+        editor.Color = "#F87171";
+        Assert.Equal("", editor.Error);
+
+        sourceRuntime.UpdateText = (_, _, _) => SourceRuntimeResult.Failure("refusé");
+        editor.Bold = true;
+        Assert.Equal("refusé", editor.Error);
+        Assert.False(source.TextSettings.Bold);
+
+        // The style is part of what gets saved.
+        Assert.Equal("Bonsoir", viewModel.SelectedScene.ToDefinition().Sources.Single().Text!.Text);
+
+        viewModel.RemoveSourceCommand.Execute(source);
+        Assert.Null(viewModel.TextSourceEditor);
+    }
+
+    [Fact]
+    public async Task Text_filter_shows_only_text_sources()
+    {
+        var viewModel = CreateViewModel(new FakeSceneRuntime());
+        CreateScene(viewModel, "Scène");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Text("Titre", "Bonjour"));
+        await AddVideoSourcesAsync(viewModel, "Caméra");
+
+        viewModel.ApplySourceListOptionCommand.Execute(
+            viewModel.SourceFilterOptions.Single(option => option.Filter == SourceListFilter.Text));
+
+        Assert.Equal(["Titre"], viewModel.DisplayedSources.Select(source => source.Name));
+    }
+
+    [Fact]
     public async Task Adding_multiple_video_sources_uses_native_names_and_keeps_every_item()
     {
         var sourceRuntime = new FakeSourceRuntime();
@@ -581,6 +684,220 @@ public sealed class ScenesViewModelRuntimeTests
         var source = Assert.Single(Assert.Single(viewModel.Scenes).Sources);
         Assert.Equal(SourceKind.Media, source.Kind);
         Assert.Single(sourceRuntime.AddedRequests);
+    }
+
+    [Fact]
+    public async Task Image_picker_adds_one_native_image_source_named_after_its_file()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var filePicker = new FakeFilePicker([], null);
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime, filePicker: filePicker);
+        CreateScene(viewModel, "Habillage");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Image());
+        Assert.Empty(viewModel.SelectedScene!.Sources);
+
+        filePicker.ImagePath = @"C:\images\logo.png";
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Image());
+
+        var source = Assert.Single(viewModel.SelectedScene.Sources);
+        Assert.Equal("logo", source.Name);
+        Assert.Equal(SourceKind.Image, source.Kind);
+        Assert.Equal("Image", source.Type);
+        Assert.Equal("logo.png", source.OriginLabel);
+        Assert.False(source.IsLoopable);
+        Assert.True(viewModel.SelectedScene.HasVideoSource);
+        var request = Assert.IsType<SourceAddRequest.Image>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal(@"C:\images\logo.png", request.FilePath);
+        Assert.False(request.UnloadWhenHidden);
+    }
+
+    [Fact]
+    public async Task An_image_whose_file_is_gone_is_imported_flagged_and_can_be_pointed_at_a_new_file()
+    {
+        var present = Path.GetTempFileName();
+        try
+        {
+            var missing = Path.Combine(Path.GetTempPath(), $"castor-missing-{Guid.NewGuid():N}.png");
+            var imported = new SceneDefinition
+            {
+                Name = "Importée",
+                Sources =
+                [
+                    new SourceDefinition { Name = "Logo", Kind = SourceKind.Image, Origin = SourceOrigin.File, OriginPath = missing, UnloadWhenHidden = true },
+                    new SourceDefinition { Name = "Fond", Kind = SourceKind.Image, Origin = SourceOrigin.File, OriginPath = present }
+                ]
+            };
+            var sourceRuntime = new FakeSourceRuntime();
+            var filePicker = new FakeFilePicker(["scenes.json"], null);
+            var viewModel = CreateViewModel(
+                new FakeSceneRuntime(), imported: [imported], sourceRuntime: sourceRuntime, filePicker: filePicker);
+
+            await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+            var scene = Assert.Single(viewModel.Scenes);
+            var logo = scene.Sources.Single(source => source.Name == "Logo");
+            var background = scene.Sources.Single(source => source.Name == "Fond");
+            Assert.True(logo.IsFileMissing);
+            Assert.False(background.IsFileMissing);
+            Assert.All(sourceRuntime.AddedRequests, request => Assert.IsType<SourceAddRequest.Image>(request));
+            Assert.True(Assert.IsType<SourceAddRequest.Image>(
+                sourceRuntime.AddedRequests.Single(request => request.SourceId == logo.Id)).UnloadWhenHidden);
+            Assert.Contains("1 image(s) introuvable(s)", viewModel.SceneIoStatus.Text);
+
+            viewModel.SelectSceneCommand.Execute(scene);
+            filePicker.ImagePath = @"C:\images\logo-v2.png";
+            sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Failure("fichier refusé");
+            await viewModel.ReplaceImageFileCommand.ExecuteAsync(logo);
+            Assert.True(logo.IsFileMissing);
+            Assert.Equal(missing, logo.OriginPath);
+            Assert.Equal("fichier refusé", viewModel.SourceOperationStatus);
+
+            sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Success();
+            await viewModel.ReplaceImageFileCommand.ExecuteAsync(logo);
+            Assert.False(logo.IsFileMissing);
+            Assert.Equal(@"C:\images\logo-v2.png", logo.OriginPath);
+            Assert.Equal("logo-v2.png", logo.OriginLabel);
+            Assert.Equal((@"C:\images\logo-v2.png", true), sourceRuntime.ImageUpdates[^1]);
+        }
+        finally
+        {
+            File.Delete(present);
+        }
+    }
+
+    [Fact]
+    public async Task Unloading_a_hidden_image_changes_only_after_native_success_and_is_saved()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var filePicker = new FakeFilePicker([], null) { ImagePath = @"C:\images\logo.png" };
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime, filePicker: filePicker);
+        CreateScene(viewModel, "Habillage");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Image());
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+
+        sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Failure("refusé");
+        viewModel.ToggleImageUnloadCommand.Execute(source);
+        Assert.False(source.UnloadWhenHidden);
+
+        sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Success();
+        viewModel.ToggleImageUnloadCommand.Execute(source);
+        Assert.True(source.UnloadWhenHidden);
+        Assert.Equal((@"C:\images\logo.png", true), sourceRuntime.ImageUpdates[^1]);
+        Assert.True(source.ToDefinition().UnloadWhenHidden);
+
+        // A still picture has nothing to loop: the media command leaves it alone.
+        viewModel.ToggleMediaLoopCommand.Execute(source);
+        Assert.Empty(sourceRuntime.LoopValues);
+    }
+
+    [Fact]
+    public async Task A_new_color_source_fills_the_canvas_with_the_chosen_color()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime);
+        CreateScene(viewModel, "Plateau");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.ColorFill("Fond", "#1F2937"));
+
+        var request = Assert.IsType<SourceAddRequest.ColorFill>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal(new ColorSourceSettings { Color = "#1F2937", Opacity = 100, Width = 1920, Height = 1080 }, request.Settings);
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+        Assert.Equal("Fond", source.Name);
+        Assert.Equal(SourceKind.Color, source.Kind);
+        Assert.Equal(SourceOrigin.Color, source.Origin);
+        Assert.Equal("Couleur", source.Type);
+        Assert.True(source.IsColorSource);
+        Assert.False(source.IsFileSource);
+        Assert.Equal(request.Settings, source.ColorFillSettings);
+        // A scene holding only a color does not send black on air.
+        Assert.True(viewModel.SelectedScene.HasVideoSource);
+    }
+
+    [Fact]
+    public async Task Imported_color_sources_come_back_with_their_look_and_a_default_when_it_is_missing()
+    {
+        var look = new ColorSourceSettings { Color = "#00B140", Opacity = 40, Width = 800, Height = 200 };
+        var imported = new SceneDefinition
+        {
+            Name = "Incrustation",
+            Sources =
+            [
+                new SourceDefinition { Name = "Bandeau", Origin = SourceOrigin.Color, ColorFill = look },
+                new SourceDefinition { Name = "Ancien", Origin = SourceOrigin.Color }
+            ]
+        };
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), imported: [imported], sourceRuntime: sourceRuntime);
+
+        await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+        var scene = Assert.Single(viewModel.Scenes);
+        Assert.All(scene.Sources, source => Assert.Equal(SourceKind.Color, source.Kind));
+        Assert.Equal(look, scene.Sources.Single(source => source.Name == "Bandeau").ColorFillSettings);
+        Assert.Equal(ColorSourceSettings.Default, scene.Sources.Single(source => source.Name == "Ancien").ColorFillSettings);
+        Assert.Equal(2, sourceRuntime.AddedRequests.OfType<SourceAddRequest.ColorFill>().Count());
+    }
+
+    [Fact]
+    public async Task Color_editor_applies_each_change_live_and_keeps_the_last_accepted_look_on_refusal()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime);
+        CreateScene(viewModel, "Plateau");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.ColorFill("Fond", "#000000"));
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+
+        viewModel.BeginEditColorSourceCommand.Execute(source);
+        var editor = Assert.IsType<ColorSourceEditorViewModel>(viewModel.ColorSourceEditor);
+        Assert.Equal("#000000", editor.Color);
+        Assert.Equal(1920m, editor.Width);
+
+        editor.SetColorCommand.Execute("#2563EB");
+        editor.Opacity = 50;
+        editor.Width = 640;
+        Assert.Equal(3, sourceRuntime.ColorUpdates.Count);
+        Assert.Equal(new ColorSourceSettings { Color = "#2563EB", Opacity = 50, Width = 640, Height = 1080 }, source.ColorFillSettings);
+
+        // A color being typed, or an emptied size, is not sent until it reads as one.
+        editor.Color = "#25";
+        editor.Height = null;
+        Assert.Equal(3, sourceRuntime.ColorUpdates.Count);
+        Assert.NotEqual("", editor.Error);
+        editor.Height = 1080;
+        editor.Color = "#2563eb";
+        Assert.Equal("", editor.Error);
+        Assert.Equal(3, sourceRuntime.ColorUpdates.Count);
+
+        // Back to the canvas size: both sides go to the engine as one update.
+        editor.FillCanvasCommand.Execute(null);
+        Assert.Equal(4, sourceRuntime.ColorUpdates.Count);
+        Assert.Equal((1920, 1080), (source.ColorFillSettings!.Width, source.ColorFillSettings.Height));
+
+        sourceRuntime.UpdateColor = (_, _, _) => SourceRuntimeResult.Failure("refusé");
+        editor.Opacity = 10;
+        Assert.Equal("refusé", editor.Error);
+        Assert.Equal(50, source.ColorFillSettings.Opacity);
+
+        // The look is part of what gets saved.
+        Assert.Equal("#2563EB", viewModel.SelectedScene.ToDefinition().Sources.Single().ColorFill!.Color);
+
+        viewModel.RemoveSourceCommand.Execute(source);
+        Assert.Null(viewModel.ColorSourceEditor);
+    }
+
+    [Fact]
+    public async Task Color_filter_shows_only_color_sources()
+    {
+        var viewModel = CreateViewModel(new FakeSceneRuntime());
+        CreateScene(viewModel, "Plateau");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.ColorFill("Fond", "#000000"));
+        await AddVideoSourcesAsync(viewModel, "Caméra");
+
+        viewModel.ApplySourceListOptionCommand.Execute(
+            viewModel.SourceFilterOptions.Single(option => option.Filter == SourceListFilter.Color));
+
+        Assert.Equal(["Fond"], viewModel.DisplayedSources.Select(source => source.Name));
     }
 
     [Fact]
@@ -1013,6 +1330,89 @@ public sealed class ScenesViewModelRuntimeTests
         Assert.True(viewModel.HasUnsavedSceneChanges);
     }
 
+    [Fact]
+    public async Task A_custom_source_is_added_as_a_text_source_its_kind_writes_into()
+    {
+        var workspace = new StudioWorkspaceViewModel();
+        var sourceRuntime = new FakeSourceRuntime();
+        using var host = new CustomSourceHost(workspace, sourceRuntime, CounterSource.Catalog);
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), workspace, sourceRuntime: sourceRuntime, customSources: host);
+        var scene = CreateScene(viewModel, "Plateau");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Custom(CounterSource.Key));
+
+        var source = Assert.Single(scene.Sources);
+        Assert.Equal(SourceKind.Custom, source.Kind);
+        Assert.Equal("Compteur", source.Name);
+        Assert.Equal(CounterSource.Key, source.CustomSource!.Type);
+        Assert.True(source.HasTextStyle);
+        Assert.IsType<SourceAddRequest.Text>(Assert.Single(sourceRuntime.AddedRequests));
+        // The engine already holds the source when its kind first writes into it.
+        Assert.Same(source, Assert.Single(host.Sources).Source);
+        Assert.Equal("0", sourceRuntime.TextUpdates[^1].Text);
+        Assert.Equal("0", source.LiveText);
+
+        // A kind this build does not offer adds nothing.
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Custom("unknown"));
+        Assert.Single(scene.Sources);
+    }
+
+    [Fact]
+    public async Task What_a_custom_source_shows_never_makes_the_scenes_unsaved_but_its_settings_do()
+    {
+        var workspace = new StudioWorkspaceViewModel();
+        var sourceRuntime = new FakeSourceRuntime();
+        var collection = new FakeSceneCollection(new Dictionary<string, IReadOnlyList<SceneDefinition>>());
+        using var host = new CustomSourceHost(workspace, sourceRuntime, CounterSource.Catalog);
+        var viewModel = CreateViewModel(
+            new FakeSceneRuntime(), workspace, sourceRuntime: sourceRuntime, sceneCollection: collection,
+            savedScenesPath: @"C:\saved.json", customSources: host);
+        CreateScene(viewModel, "Plateau");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Custom(CounterSource.Key));
+        Assert.True(await viewModel.SaveScenesAsync());
+        var counter = (CounterSource)host.Sources[0];
+
+        counter.Increment();
+        counter.Increment();
+
+        Assert.False(viewModel.HasUnsavedSceneChanges);
+        // The live text is computed again at load: what is saved is the style and the settings.
+        var saved = Assert.Single(Assert.Single(collection.Saved).Sources);
+        Assert.Equal("Compteur", saved.Text!.Text);
+        Assert.Equal(CounterSource.Key, saved.Custom!.Type);
+
+        counter.SetPrefix("Score : ");
+
+        Assert.True(viewModel.HasUnsavedSceneChanges);
+    }
+
+    [Fact]
+    public async Task An_imported_custom_source_comes_back_to_life_and_one_without_a_kind_stays_a_text()
+    {
+        var known = CustomSourceHostTests.CounterDefinition(prefix: "N°");
+        var lost = CustomSourceHostTests.CounterDefinition();
+        lost.Name = "Ancien";
+        lost.Custom = null;
+        var workspace = new StudioWorkspaceViewModel();
+        var sourceRuntime = new FakeSourceRuntime();
+        using var host = new CustomSourceHost(workspace, sourceRuntime, CounterSource.Catalog);
+        var viewModel = CreateViewModel(
+            new FakeSceneRuntime(), workspace, imported: [new SceneDefinition { Name = "Importée", Sources = [known, lost] }],
+            sourceRuntime: sourceRuntime, customSources: host);
+
+        await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+        var scene = Assert.Single(viewModel.Scenes);
+        Assert.All(sourceRuntime.AddedRequests, request => Assert.IsType<SourceAddRequest.Text>(request));
+        var custom = scene.Sources.Single(source => source.Name == "Compteur");
+        Assert.Equal(SourceKind.Custom, custom.Kind);
+        Assert.Equal("N°", Assert.IsType<CounterSource>(Assert.Single(host.Sources)).Prefix);
+        Assert.Equal("N°0", custom.LiveText);
+        var plain = scene.Sources.Single(source => source.Name == "Ancien");
+        Assert.Equal(SourceKind.Text, plain.Kind);
+        Assert.Null(plain.CustomSource);
+    }
+
     private static SourceDefinition MediaSource(string name, string path, SourceLayout? layout = null) => new()
     {
         Name = name,
@@ -1094,7 +1494,9 @@ public sealed class ScenesViewModelRuntimeTests
         FakeTransferDialogService? transferDialog = null,
         FakeFilePicker? filePicker = null,
         FakeSceneCollection? sceneCollection = null,
-        string? savedScenesPath = null) =>
+        string? savedScenesPath = null,
+        IFontCatalog? fonts = null,
+        CustomSourceHost? customSources = null) =>
         new(
             workspace ?? new StudioWorkspaceViewModel(),
             previewRuntime ?? new UnavailableScenePreviewRuntime(),
@@ -1109,7 +1511,15 @@ public sealed class ScenesViewModelRuntimeTests
             new VideoCanvasResolutionResolver(
                 settingsService,
                 new TestResolutionProvider(new VideoCanvasResolution(1920, 1080))),
-            savedScenesPath: savedScenesPath);
+            savedScenesPath: savedScenesPath,
+            fonts: fonts,
+            customSourceHost: customSources);
+
+    private sealed class FakeFontCatalog(params string[] families) : IFontCatalog
+    {
+        public IReadOnlyList<string> Families { get; } = families;
+        public bool IsInstalled(string family) => Families.Contains(family, StringComparer.OrdinalIgnoreCase);
+    }
 
     private sealed class FakeSceneRuntime : ISceneRuntime
     {
@@ -1213,10 +1623,41 @@ public sealed class ScenesViewModelRuntimeTests
             return SetLoop(sceneId, sourceId, loop);
         }
 
+        public Func<Guid, Guid, TextSourceSettings, SourceRuntimeResult> UpdateText { get; set; } =
+            (_, _, _) => SourceRuntimeResult.Success();
+        public List<TextSourceSettings> TextUpdates { get; } = [];
+
+        public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings)
+        {
+            TextUpdates.Add(settings);
+            return UpdateText(sceneId, sourceId, settings);
+        }
+
+        public Func<Guid, Guid, string, bool, SourceRuntimeResult> UpdateImage { get; set; } =
+            (_, _, _, _) => SourceRuntimeResult.Success();
+        public List<(string FilePath, bool UnloadWhenHidden)> ImageUpdates { get; } = [];
+
+        public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden)
+        {
+            ImageUpdates.Add((filePath, unloadWhenHidden));
+            return UpdateImage(sceneId, sourceId, filePath, unloadWhenHidden);
+        }
+
+        public Func<Guid, Guid, ColorSourceSettings, SourceRuntimeResult> UpdateColor { get; set; } =
+            (_, _, _) => SourceRuntimeResult.Success();
+        public List<ColorSourceSettings> ColorUpdates { get; } = [];
+
+        public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings)
+        {
+            ColorUpdates.Add(settings);
+            return UpdateColor(sceneId, sourceId, settings);
+        }
+
         public Func<Guid, Guid, string, SourceRuntimeResult> Rename { get; set; } =
             (_, _, name) => SourceRuntimeResult.Success(name.Trim());
         public int RenameCalls { get; private set; }
 
+        public SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible) => throw new NotSupportedException();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName)
         {
             RenameCalls++;
@@ -1300,6 +1741,8 @@ public sealed class ScenesViewModelRuntimeTests
         public Task<string?> PickVideoFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickAudioFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickMediaFileAsync() => Task.FromResult(mediaPath);
+        public Task<string?> PickImageFileAsync() => Task.FromResult(ImagePath);
+        public string? ImagePath { get; set; }
         public Task<string?> PickSceneExportFileAsync() => Task.FromResult(exportPath);
         public Task<IReadOnlyList<string>> PickSceneImportFilesAsync() => Task.FromResult(importPaths);
     }
