@@ -687,6 +687,115 @@ public sealed class ScenesViewModelRuntimeTests
     }
 
     [Fact]
+    public async Task A_new_color_source_fills_the_canvas_with_the_chosen_color()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime);
+        CreateScene(viewModel, "Plateau");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.ColorFill("Fond", "#1F2937"));
+
+        var request = Assert.IsType<SourceAddRequest.ColorFill>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal(new ColorSourceSettings { Color = "#1F2937", Opacity = 100, Width = 1920, Height = 1080 }, request.Settings);
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+        Assert.Equal("Fond", source.Name);
+        Assert.Equal(SourceKind.Color, source.Kind);
+        Assert.Equal(SourceOrigin.Color, source.Origin);
+        Assert.Equal("Couleur", source.Type);
+        Assert.True(source.IsColorSource);
+        Assert.False(source.IsFileSource);
+        Assert.Equal(request.Settings, source.ColorFillSettings);
+        // A scene holding only a color does not send black on air.
+        Assert.True(viewModel.SelectedScene.HasVideoSource);
+    }
+
+    [Fact]
+    public async Task Imported_color_sources_come_back_with_their_look_and_a_default_when_it_is_missing()
+    {
+        var look = new ColorSourceSettings { Color = "#00B140", Opacity = 40, Width = 800, Height = 200 };
+        var imported = new SceneDefinition
+        {
+            Name = "Incrustation",
+            Sources =
+            [
+                new SourceDefinition { Name = "Bandeau", Origin = SourceOrigin.Color, ColorFill = look },
+                new SourceDefinition { Name = "Ancien", Origin = SourceOrigin.Color }
+            ]
+        };
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), imported: [imported], sourceRuntime: sourceRuntime);
+
+        await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+        var scene = Assert.Single(viewModel.Scenes);
+        Assert.All(scene.Sources, source => Assert.Equal(SourceKind.Color, source.Kind));
+        Assert.Equal(look, scene.Sources.Single(source => source.Name == "Bandeau").ColorFillSettings);
+        Assert.Equal(ColorSourceSettings.Default, scene.Sources.Single(source => source.Name == "Ancien").ColorFillSettings);
+        Assert.Equal(2, sourceRuntime.AddedRequests.OfType<SourceAddRequest.ColorFill>().Count());
+    }
+
+    [Fact]
+    public async Task Color_editor_applies_each_change_live_and_keeps_the_last_accepted_look_on_refusal()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime);
+        CreateScene(viewModel, "Plateau");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.ColorFill("Fond", "#000000"));
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+
+        viewModel.BeginEditColorSourceCommand.Execute(source);
+        var editor = Assert.IsType<ColorSourceEditorViewModel>(viewModel.ColorSourceEditor);
+        Assert.Equal("#000000", editor.Color);
+        Assert.Equal(1920m, editor.Width);
+
+        editor.SetColorCommand.Execute("#2563EB");
+        editor.Opacity = 50;
+        editor.Width = 640;
+        Assert.Equal(3, sourceRuntime.ColorUpdates.Count);
+        Assert.Equal(new ColorSourceSettings { Color = "#2563EB", Opacity = 50, Width = 640, Height = 1080 }, source.ColorFillSettings);
+
+        // A color being typed, or an emptied size, is not sent until it reads as one.
+        editor.Color = "#25";
+        editor.Height = null;
+        Assert.Equal(3, sourceRuntime.ColorUpdates.Count);
+        Assert.NotEqual("", editor.Error);
+        editor.Height = 1080;
+        editor.Color = "#2563eb";
+        Assert.Equal("", editor.Error);
+        Assert.Equal(3, sourceRuntime.ColorUpdates.Count);
+
+        // Back to the canvas size: both sides go to the engine as one update.
+        editor.FillCanvasCommand.Execute(null);
+        Assert.Equal(4, sourceRuntime.ColorUpdates.Count);
+        Assert.Equal((1920, 1080), (source.ColorFillSettings!.Width, source.ColorFillSettings.Height));
+
+        sourceRuntime.UpdateColor = (_, _, _) => SourceRuntimeResult.Failure("refusé");
+        editor.Opacity = 10;
+        Assert.Equal("refusé", editor.Error);
+        Assert.Equal(50, source.ColorFillSettings.Opacity);
+
+        // The look is part of what gets saved.
+        Assert.Equal("#2563EB", viewModel.SelectedScene.ToDefinition().Sources.Single().ColorFill!.Color);
+
+        viewModel.RemoveSourceCommand.Execute(source);
+        Assert.Null(viewModel.ColorSourceEditor);
+    }
+
+    [Fact]
+    public async Task Color_filter_shows_only_color_sources()
+    {
+        var viewModel = CreateViewModel(new FakeSceneRuntime());
+        CreateScene(viewModel, "Plateau");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.ColorFill("Fond", "#000000"));
+        await AddVideoSourcesAsync(viewModel, "Caméra");
+
+        viewModel.ApplySourceListOptionCommand.Execute(
+            viewModel.SourceFilterOptions.Single(option => option.Filter == SourceListFilter.Color));
+
+        Assert.Equal(["Fond"], viewModel.DisplayedSources.Select(source => source.Name));
+    }
+
+    [Fact]
     public void Sorting_the_displayed_sources_never_reorders_the_scene()
     {
         var workspace = new StudioWorkspaceViewModel();
@@ -1332,6 +1441,16 @@ public sealed class ScenesViewModelRuntimeTests
         {
             TextUpdates.Add(settings);
             return UpdateText(sceneId, sourceId, settings);
+        }
+
+        public Func<Guid, Guid, ColorSourceSettings, SourceRuntimeResult> UpdateColor { get; set; } =
+            (_, _, _) => SourceRuntimeResult.Success();
+        public List<ColorSourceSettings> ColorUpdates { get; } = [];
+
+        public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings)
+        {
+            ColorUpdates.Add(settings);
+            return UpdateColor(sceneId, sourceId, settings);
         }
 
         public Func<Guid, Guid, string, SourceRuntimeResult> Rename { get; set; } =

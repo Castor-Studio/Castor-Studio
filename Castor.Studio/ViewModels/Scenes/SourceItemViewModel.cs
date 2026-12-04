@@ -30,6 +30,10 @@ public partial class SourceItemViewModel : ViewModelBase
     [ObservableProperty]
     private TextSourceSettings? _textSettings;
 
+    // What a color source paints, as last accepted by the engine. Null for other kinds.
+    [ObservableProperty]
+    private ColorSourceSettings? _colorFillSettings;
+
     public SourceOrigin Origin { get; }
     public string OriginLabel { get; }
     public string OriginPath { get; }
@@ -54,6 +58,7 @@ public partial class SourceItemViewModel : ViewModelBase
         },
         SourceKind.Media => "Média",
         SourceKind.Text => "Texte",
+        SourceKind.Color => "Couleur",
         _ => "Source"
     };
 
@@ -72,11 +77,13 @@ public partial class SourceItemViewModel : ViewModelBase
             ? SourceIcons.Mic
             : SourceIcons.Volume,
         SourceKind.Text => SourceIcons.Text,
+        SourceKind.Color => SourceIcons.Palette,
         _ => SourceIcons.Movie
     };
 
     public bool IsFileSource => Origin == SourceOrigin.File;
     public bool IsTextSource => Kind == SourceKind.Text;
+    public bool IsColorSource => Kind == SourceKind.Color;
 
     public SourceItemViewModel(SourceDefinition source)
     {
@@ -91,6 +98,7 @@ public partial class SourceItemViewModel : ViewModelBase
         VideoCaptureKind = source.VideoCaptureKind;
         AudioCaptureKind = source.AudioCaptureKind;
         _textSettings = source.Text;
+        _colorFillSettings = source.ColorFill;
     }
 
     public SourceDefinition ToDefinition() => new()
@@ -105,7 +113,8 @@ public partial class SourceItemViewModel : ViewModelBase
         OriginPath = OriginPath,
         VideoCaptureKind = VideoCaptureKind,
         AudioCaptureKind = AudioCaptureKind,
-        Text = TextSettings
+        Text = TextSettings,
+        ColorFill = ColorFillSettings
     };
 
     internal void RefreshLoopState() => OnPropertyChanged(nameof(Loop));
@@ -115,5 +124,6 @@ public partial class SourceItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(IconPath));
         OnPropertyChanged(nameof(IsTextSource));
+        OnPropertyChanged(nameof(IsColorSource));
     }
 }
