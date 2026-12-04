@@ -56,6 +56,40 @@ public sealed class SceneCollectionServiceTests
     }
 
     [Fact]
+    public async Task An_image_stays_an_image_with_its_unload_choice()
+    {
+        var service = new SceneCollectionService();
+        var path = Path.Combine(Path.GetTempPath(), $"castor-scenes-{Guid.NewGuid():N}.json");
+        try
+        {
+            await service.SaveAsync(path,
+            [
+                new SceneDefinition
+                {
+                    Name = "Habillage",
+                    Sources =
+                    [
+                        new SourceDefinition
+                        {
+                            Name = "Logo", Kind = SourceKind.Image, Origin = SourceOrigin.File,
+                            OriginLabel = "logo.png", OriginPath = @"C:\images\logo.png", UnloadWhenHidden = true
+                        }
+                    ]
+                }
+            ], CancellationToken.None);
+
+            var source = Assert.Single(Assert.Single(await service.LoadAsync(path, CancellationToken.None)).Sources);
+            Assert.Equal(SourceKind.Image, source.Kind);
+            Assert.Equal(@"C:\images\logo.png", source.OriginPath);
+            Assert.True(source.UnloadWhenHidden);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Source_layouts_and_canvas_round_trip()
     {
         var service = new SceneCollectionService();

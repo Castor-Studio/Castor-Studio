@@ -79,7 +79,8 @@ public partial class ScenesViewModel : ViewModelBase
         SourceListOption.ForFilter("Toutes", SourceListFilter.All),
         SourceListOption.ForFilter("Vidéo", SourceListFilter.Video),
         SourceListOption.ForFilter("Audio", SourceListFilter.Audio),
-        SourceListOption.ForFilter("Média", SourceListFilter.Media)
+        SourceListOption.ForFilter("Média", SourceListFilter.Media),
+        SourceListOption.ForFilter("Image", SourceListFilter.Image)
     ];
 
     public bool IsSourceListCustomized => SourceSort != SourceListSort.SceneOrder || SourceFilter != SourceListFilter.All;
@@ -635,6 +636,7 @@ public partial class ScenesViewModel : ViewModelBase
             var firstSourceFailure = "";
             var layoutFailures = 0;
             var firstLayoutFailure = "";
+            var missingImages = 0;
             foreach (var definition in imported)
             {
                 var importedSources = NormalizeImportedSources(definition.Sources, ref skipped);
@@ -677,7 +679,15 @@ public partial class ScenesViewModel : ViewModelBase
                         if (firstLayoutFailure.Length == 0) firstLayoutFailure = layoutResult.Message;
                     }
                 }
-                _workspace.AddScene(definition);
+                var scene = _workspace.AddScene(definition);
+                // A moved or deleted picture keeps its source: it is flagged so the operator can
+                // point it at the file again, instead of rebuilding the scene.
+                foreach (var source in scene.Sources.Where(source =>
+                             source.IsImageSource && !File.Exists(source.OriginPath)))
+                {
+                    source.IsFileMissing = true;
+                    missingImages++;
+                }
                 importedCount++;
             }
 
@@ -687,6 +697,8 @@ public partial class ScenesViewModel : ViewModelBase
             if (sourceFailures > 0) details.Add($"{sourceFailures} source(s) refusée(s) ({firstSourceFailure})");
             if (layoutFailures > 0)
                 details.Add($"{layoutFailures} source(s) non replacée(s) ({firstLayoutFailure})");
+            if (missingImages > 0)
+                details.Add($"{missingImages} image(s) introuvable(s), à choisir de nouveau depuis la liste des sources");
             // Anything left behind has to be read before it goes away: it stays like an error.
             // Restoring the saved scenes at startup only speaks up when something was left behind.
             if (details.Count > 0)
@@ -733,7 +745,54 @@ public partial class ScenesViewModel : ViewModelBase
             case AddSourceResult.Network network:
                 AddNetworkCamera(SelectedScene, network.Name, network.Url);
                 break;
+            case AddSourceResult.Image:
+                await AddImageSourceAsync();
+                break;
         }
+    }
+
+    // A new file for an image in place: the source keeps its name, its layer and its frame.
+    // This is also how an image whose file went missing gets one again.
+    [RelayCommand]
+    private async Task ReplaceImageFile(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsImageSource) return;
+
+        var path = await _filePickerService.PickImageFileAsync();
+        if (path == null) return;
+
+        var result = _sourceRuntime.UpdateImageSource(scene.Id, source.Id, path, source.UnloadWhenHidden);
+        if (!result.IsSuccess)
+        {
+            SourceOperationStatus = result.Message;
+            return;
+        }
+
+        source.OriginPath = path;
+        source.OriginLabel = Path.GetFileName(path);
+        source.IsFileMissing = false;
+        SourceOperationStatus = "";
+        // The new picture may not have the old one's size: the frames are read again.
+        Composition.Refresh();
+    }
+
+    [RelayCommand]
+    private void ToggleImageUnload(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsImageSource) return;
+
+        var unload = !source.UnloadWhenHidden;
+        var result = _sourceRuntime.UpdateImageSource(scene.Id, source.Id, source.OriginPath, unload);
+        if (!result.IsSuccess)
+        {
+            SourceOperationStatus = result.Message;
+            return;
+        }
+
+        source.UnloadWhenHidden = unload;
+        SourceOperationStatus = "";
     }
 
     [RelayCommand]
@@ -933,7 +992,7 @@ public partial class ScenesViewModel : ViewModelBase
     private void ToggleMediaLoop(SourceItemViewModel source)
     {
         var scene = SelectedScene;
-        if (scene == null || !source.IsFileSource) return;
+        if (scene == null || !source.IsLoopable) return;
 
         var loop = !source.Loop;
         var result = _sourceRuntime.SetMediaLoop(scene.Id, source.Id, loop);
@@ -966,6 +1025,25 @@ public partial class ScenesViewModel : ViewModelBase
         };
         AddSource(SelectedScene, definition,
             new SourceAddRequest.Media(definition.Id, definition.Name, path, definition.Loop));
+    }
+
+    private async Task AddImageSourceAsync()
+    {
+        if (SelectedScene == null) return;
+        var path = await _filePickerService.PickImageFileAsync();
+        if (path == null || SelectedScene == null) return;
+
+        var definition = new SourceDefinition
+        {
+            Name = Path.GetFileNameWithoutExtension(path),
+            Kind = SourceKind.Image,
+            Color = "#34d399",
+            Origin = SourceOrigin.File,
+            OriginLabel = Path.GetFileName(path),
+            OriginPath = path
+        };
+        AddSource(SelectedScene, definition,
+            new SourceAddRequest.Image(definition.Id, definition.Name, path, definition.UnloadWhenHidden));
     }
 
     private void AddHardwareVideo(SceneItemViewModel scene, CaptureSourceOption option)
@@ -1019,6 +1097,8 @@ public partial class ScenesViewModel : ViewModelBase
     private static SourceAddRequest CreateImportRequest(SourceDefinition source) => source.Origin switch
     {
         SourceOrigin.Network => new SourceAddRequest.Network(source.Id, source.Name, source.OriginPath),
+        SourceOrigin.File when source.Kind == SourceKind.Image =>
+            new SourceAddRequest.Image(source.Id, source.Name, source.OriginPath, source.UnloadWhenHidden),
         SourceOrigin.HardwareVideo => new SourceAddRequest.Video(source.Id, source.Name, new CaptureSourceOption(
             source.OriginPath, source.OriginLabel, source.VideoCaptureKind!.Value, source.OriginPath)),
         SourceOrigin.HardwareAudio => new SourceAddRequest.Audio(source.Id, source.Name, new AudioSourceOption(
@@ -1094,6 +1174,12 @@ public partial class ScenesViewModel : ViewModelBase
             if (source.Origin != SourceOrigin.File)
             {
                 skipped++;
+                continue;
+            }
+
+            if (source.Kind == SourceKind.Image)
+            {
+                normalized.Add(source);
                 continue;
             }
 

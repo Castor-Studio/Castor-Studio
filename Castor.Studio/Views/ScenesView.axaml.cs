@@ -35,7 +35,7 @@ public partial class ScenesView : UserControl
         e.Handled = true;
     }
 
-    // What can be done from the list: rename, a file's loop, remove. Remove comes last and in
+    // What can be done from the list: rename, a file's loop, remove, an image's file. Remove comes last and in
     // red, like "Supprimer" in a scene's menu.
     private IEnumerable<Control> SourceListActions(Guid sourceId)
     {
@@ -44,10 +44,17 @@ public partial class ScenesView : UserControl
 
         yield return SourceMenu.Item("Renommer", CompositionIcons.Rename,
             () => viewModel.BeginRenameSourceCommand.Execute(source));
-        if (source.IsFileSource)
+        if (source.IsLoopable)
         {
             yield return SourceMenu.Item("Lire en boucle", CompositionIcons.Loop,
                 () => viewModel.ToggleMediaLoopCommand.Execute(source), isChecked: source.Loop);
+        }
+        if (source.IsImageSource)
+        {
+            yield return SourceMenu.Item("Remplacer l'image…", SourceIcons.Photo,
+                () => viewModel.ReplaceImageFileCommand.Execute(source));
+            yield return SourceMenu.Item("Décharger quand masquée", CompositionIcons.Restore,
+                () => viewModel.ToggleImageUnloadCommand.Execute(source), isChecked: source.UnloadWhenHidden);
         }
 
         yield return new Separator();

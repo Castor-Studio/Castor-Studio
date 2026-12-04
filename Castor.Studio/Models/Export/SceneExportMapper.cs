@@ -33,6 +33,7 @@ public static class SceneExportMapper
         OriginPath = source.OriginPath,
         VideoCaptureKind = source.VideoCaptureKind,
         AudioCaptureKind = source.AudioCaptureKind,
+        UnloadWhenHidden = source.UnloadWhenHidden,
         Layout = source.Layout is { } layout ? ToExport(layout) : null
     };
 
@@ -47,6 +48,7 @@ public static class SceneExportMapper
         OriginPath = source.OriginPath,
         VideoCaptureKind = source.VideoCaptureKind,
         AudioCaptureKind = source.AudioCaptureKind,
+        UnloadWhenHidden = source.UnloadWhenHidden,
         Layout = source.Layout is { } layout ? FromExport(layout) : null
     };
 

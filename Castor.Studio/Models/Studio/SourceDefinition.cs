@@ -16,6 +16,10 @@ public sealed class SourceDefinition
     public VideoCaptureKind? VideoCaptureKind { get; set; }
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
+    // Images only: frees the picture from memory while the source is hidden, at the cost of
+    // reading the file again when it shows.
+    public bool UnloadWhenHidden { get; set; }
+
     // The engine owns the composition: this is only a copy read from it when saving, and given
     // back to it when loading. Null when nothing was read (older files, engine unavailable).
     public SourceLayout? Layout { get; set; }

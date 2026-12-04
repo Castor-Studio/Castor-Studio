@@ -4,7 +4,9 @@ public enum SourceKind
 {
     Video = 0,
     Audio = 1,
-    Media = 2
+    Media = 2,
+    // Saved as a number: 3 belongs to text sources.
+    Image = 4
 }
 
 public enum SourceOrigin

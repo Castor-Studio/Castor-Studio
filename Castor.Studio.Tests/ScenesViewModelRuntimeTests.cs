@@ -584,6 +584,111 @@ public sealed class ScenesViewModelRuntimeTests
     }
 
     [Fact]
+    public async Task Image_picker_adds_one_native_image_source_named_after_its_file()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var filePicker = new FakeFilePicker([], null);
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime, filePicker: filePicker);
+        CreateScene(viewModel, "Habillage");
+
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Image());
+        Assert.Empty(viewModel.SelectedScene!.Sources);
+
+        filePicker.ImagePath = @"C:\images\logo.png";
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Image());
+
+        var source = Assert.Single(viewModel.SelectedScene.Sources);
+        Assert.Equal("logo", source.Name);
+        Assert.Equal(SourceKind.Image, source.Kind);
+        Assert.Equal("Image", source.Type);
+        Assert.Equal("logo.png", source.OriginLabel);
+        Assert.False(source.IsLoopable);
+        Assert.True(viewModel.SelectedScene.HasVideoSource);
+        var request = Assert.IsType<SourceAddRequest.Image>(Assert.Single(sourceRuntime.AddedRequests));
+        Assert.Equal(@"C:\images\logo.png", request.FilePath);
+        Assert.False(request.UnloadWhenHidden);
+    }
+
+    [Fact]
+    public async Task An_image_whose_file_is_gone_is_imported_flagged_and_can_be_pointed_at_a_new_file()
+    {
+        var present = Path.GetTempFileName();
+        try
+        {
+            var missing = Path.Combine(Path.GetTempPath(), $"castor-missing-{Guid.NewGuid():N}.png");
+            var imported = new SceneDefinition
+            {
+                Name = "Importée",
+                Sources =
+                [
+                    new SourceDefinition { Name = "Logo", Kind = SourceKind.Image, Origin = SourceOrigin.File, OriginPath = missing, UnloadWhenHidden = true },
+                    new SourceDefinition { Name = "Fond", Kind = SourceKind.Image, Origin = SourceOrigin.File, OriginPath = present }
+                ]
+            };
+            var sourceRuntime = new FakeSourceRuntime();
+            var filePicker = new FakeFilePicker(["scenes.json"], null);
+            var viewModel = CreateViewModel(
+                new FakeSceneRuntime(), imported: [imported], sourceRuntime: sourceRuntime, filePicker: filePicker);
+
+            await viewModel.ImportScenesCommand.ExecuteAsync(null);
+
+            var scene = Assert.Single(viewModel.Scenes);
+            var logo = scene.Sources.Single(source => source.Name == "Logo");
+            var background = scene.Sources.Single(source => source.Name == "Fond");
+            Assert.True(logo.IsFileMissing);
+            Assert.False(background.IsFileMissing);
+            Assert.All(sourceRuntime.AddedRequests, request => Assert.IsType<SourceAddRequest.Image>(request));
+            Assert.True(Assert.IsType<SourceAddRequest.Image>(
+                sourceRuntime.AddedRequests.Single(request => request.SourceId == logo.Id)).UnloadWhenHidden);
+            Assert.Contains("1 image(s) introuvable(s)", viewModel.SceneIoStatus.Text);
+
+            viewModel.SelectSceneCommand.Execute(scene);
+            filePicker.ImagePath = @"C:\images\logo-v2.png";
+            sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Failure("fichier refusé");
+            await viewModel.ReplaceImageFileCommand.ExecuteAsync(logo);
+            Assert.True(logo.IsFileMissing);
+            Assert.Equal(missing, logo.OriginPath);
+            Assert.Equal("fichier refusé", viewModel.SourceOperationStatus);
+
+            sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Success();
+            await viewModel.ReplaceImageFileCommand.ExecuteAsync(logo);
+            Assert.False(logo.IsFileMissing);
+            Assert.Equal(@"C:\images\logo-v2.png", logo.OriginPath);
+            Assert.Equal("logo-v2.png", logo.OriginLabel);
+            Assert.Equal((@"C:\images\logo-v2.png", true), sourceRuntime.ImageUpdates[^1]);
+        }
+        finally
+        {
+            File.Delete(present);
+        }
+    }
+
+    [Fact]
+    public async Task Unloading_a_hidden_image_changes_only_after_native_success_and_is_saved()
+    {
+        var sourceRuntime = new FakeSourceRuntime();
+        var filePicker = new FakeFilePicker([], null) { ImagePath = @"C:\images\logo.png" };
+        var viewModel = CreateViewModel(new FakeSceneRuntime(), sourceRuntime: sourceRuntime, filePicker: filePicker);
+        CreateScene(viewModel, "Habillage");
+        await viewModel.ApplyAddSourceResultAsync(new AddSourceResult.Image());
+        var source = Assert.Single(viewModel.SelectedScene!.Sources);
+
+        sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Failure("refusé");
+        viewModel.ToggleImageUnloadCommand.Execute(source);
+        Assert.False(source.UnloadWhenHidden);
+
+        sourceRuntime.UpdateImage = (_, _, _, _) => SourceRuntimeResult.Success();
+        viewModel.ToggleImageUnloadCommand.Execute(source);
+        Assert.True(source.UnloadWhenHidden);
+        Assert.Equal((@"C:\images\logo.png", true), sourceRuntime.ImageUpdates[^1]);
+        Assert.True(source.ToDefinition().UnloadWhenHidden);
+
+        // A still picture has nothing to loop: the media command leaves it alone.
+        viewModel.ToggleMediaLoopCommand.Execute(source);
+        Assert.Empty(sourceRuntime.LoopValues);
+    }
+
+    [Fact]
     public void Sorting_the_displayed_sources_never_reorders_the_scene()
     {
         var workspace = new StudioWorkspaceViewModel();
@@ -1213,6 +1318,16 @@ public sealed class ScenesViewModelRuntimeTests
             return SetLoop(sceneId, sourceId, loop);
         }
 
+        public Func<Guid, Guid, string, bool, SourceRuntimeResult> UpdateImage { get; set; } =
+            (_, _, _, _) => SourceRuntimeResult.Success();
+        public List<(string FilePath, bool UnloadWhenHidden)> ImageUpdates { get; } = [];
+
+        public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden)
+        {
+            ImageUpdates.Add((filePath, unloadWhenHidden));
+            return UpdateImage(sceneId, sourceId, filePath, unloadWhenHidden);
+        }
+
         public Func<Guid, Guid, string, SourceRuntimeResult> Rename { get; set; } =
             (_, _, name) => SourceRuntimeResult.Success(name.Trim());
         public int RenameCalls { get; private set; }
@@ -1300,6 +1415,8 @@ public sealed class ScenesViewModelRuntimeTests
         public Task<string?> PickVideoFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickAudioFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickMediaFileAsync() => Task.FromResult(mediaPath);
+        public Task<string?> PickImageFileAsync() => Task.FromResult(ImagePath);
+        public string? ImagePath { get; set; }
         public Task<string?> PickSceneExportFileAsync() => Task.FromResult(exportPath);
         public Task<IReadOnlyList<string>> PickSceneImportFilesAsync() => Task.FromResult(importPaths);
     }

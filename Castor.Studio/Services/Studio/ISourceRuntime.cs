@@ -21,6 +21,9 @@ internal abstract record SourceAddRequest(Guid SourceId, string RequestedName)
     public sealed record Media(Guid SourceId, string RequestedName, string FilePath, bool Loop)
         : SourceAddRequest(SourceId, RequestedName);
 
+    public sealed record Image(Guid SourceId, string RequestedName, string FilePath, bool UnloadWhenHidden)
+        : SourceAddRequest(SourceId, RequestedName);
+
     public sealed record Network(Guid SourceId, string RequestedName, string Url)
         : SourceAddRequest(SourceId, RequestedName)
     {
@@ -124,6 +127,13 @@ internal interface ISourceRuntime
     SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId);
     SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop);
     SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName);
+
+    /// <summary>
+    /// Points an image source at a file and sets whether it is freed while hidden, in place: the
+    /// source keeps its name, its layer and its transform. A missing file is accepted, the source
+    /// then shows nothing until it is given one that exists.
+    /// </summary>
+    SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden);
 
     /// <summary>
     /// Stacking order the engine holds for this scene, from foreground to background. This is
