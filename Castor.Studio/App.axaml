@@ -43,6 +43,7 @@
         <DataTemplate DataType="{x:Type customVm:CounterSourceViewModel}"><studioViews:CounterSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type customVm:TickerSourceViewModel}"><studioViews:TickerSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type customVm:LowerThirdSourceViewModel}"><studioViews:LowerThirdSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:QuickMessageSourceViewModel}"><studioViews:QuickMessageSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:CustomSourceTool}"><studioViews:CustomSourcePaneView DataContext="{Binding Context}"/></DataTemplate>
     </Application.DataTemplates>
 
