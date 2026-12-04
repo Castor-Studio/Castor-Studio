@@ -48,6 +48,12 @@ public abstract partial class CustomSourceViewModel : ViewModelBase, IDisposable
     public virtual TimeSpan? RefreshInterval => null;
 
     /// <summary>
+    /// Whether the source shows in its scene, as the scene item's visibility: a kind that comes and
+    /// goes (a lower third) hides without losing its text. Most kinds always show.
+    /// </summary>
+    public virtual bool IsShown => true;
+
+    /// <summary>
     /// Called on every tick, before the text is computed again: a kind whose state moves on its
     /// own (a countdown reaching zero) settles it here, so <see cref="Format"/> stays a pure read.
     /// </summary>
