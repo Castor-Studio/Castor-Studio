@@ -256,7 +256,7 @@ public partial class ScenesViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            SceneIoStatus.ShowError($"Scènes enregistrées illisibles : {exception.Message}");
+            SceneIoStatus.ShowError($"Fichier des scènes illisible : {exception.Message}");
         }
 
         _savedScenesSnapshot = TakeScenesSnapshot();
@@ -424,7 +424,7 @@ public partial class ScenesViewModel : ViewModelBase
 
         if (WouldLeaveNoScenesWhileLive(1))
         {
-            DeleteSceneError = "Impossible de supprimer la seule scène pendant un enregistrement ou un live.";
+            DeleteSceneError = "Impossible de supprimer la seule scène pendant un enregistrement ou un direct.";
             return;
         }
 
@@ -452,7 +452,7 @@ public partial class ScenesViewModel : ViewModelBase
 
         if (WouldLeaveNoScenesWhileLive(selected.Count))
         {
-            DeleteSceneError = "Impossible de supprimer toutes les scènes pendant un enregistrement ou un live.";
+            DeleteSceneError = "Impossible de supprimer toutes les scènes pendant un enregistrement ou un direct.";
             return;
         }
 

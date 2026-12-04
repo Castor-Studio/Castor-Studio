@@ -71,7 +71,7 @@ public partial class StudioViewModel : ViewModelBase
     public string PreviewPlaceholderText => !_previewRuntime.IsAvailable
         ? _previewRuntime.UnavailableMessage
         : ActiveScene == null
-            ? "Aucune scène active — créez-en une dans l'onglet Scènes."
+            ? "Aucune scène à l'antenne — créez-en une dans l'onglet Scènes."
             : !StudioWorkspaceViewModel.HasVideoSource(ActiveScene)
                 ? "Cette scène n'a pas de source vidéo."
                 : "";
@@ -118,21 +118,21 @@ public partial class StudioViewModel : ViewModelBase
     [ObservableProperty] private string _connectedAccountLabel = NoAccountLabel;
 
     // Without a connected account the live cannot start, so the go-live panel says so up front:
-    // DÉMARRER is disabled with the reason, and the account area turns into a way to connect one.
+    // "Démarrer le direct" is disabled with the reason, and the account area turns into a way to connect one.
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartStreamingCommand))]
     [NotifyPropertyChangedFor(nameof(StartStreamingBlockedReason), nameof(ShowConnectedAccount))]
     private bool _isAccountConnected;
 
     public string StartStreamingBlockedReason =>
-        IsAccountConnected ? "" : "Connectez un compte Twitch ou YouTube pour lancer le live.";
+        IsAccountConnected ? "" : "Connectez un compte Twitch ou YouTube pour passer en direct.";
 
     // Every platform the live goes to, filled in as soon as an account is connected, including
     // after a round trip to Settings > Comptes from the panel.
     [ObservableProperty] private string _destinationLabel = NoDestinationLabel;
 
     // ── Go-live panel: where the live goes, its title and its YouTube details ────────────────
-    // Read again from the settings each time the panel opens; DÉMARRER saves what it shows, so
+    // Read again from the settings each time the panel opens; "Démarrer le direct" saves what it shows, so
     // the next live and Settings › Streaming start from it.
 
     public StreamingDestinationChoice GoLiveDestinations { get; } = new();
@@ -214,8 +214,8 @@ public partial class StudioViewModel : ViewModelBase
     public ObservableCollection<LivePlatformViewModel> LivePlatforms { get; } = [];
 
     public string LivePlatformsToolTip => LivePlatforms.Count == 1
-        ? $"Live en cours sur {LivePlatforms[0].Name}"
-        : $"{LivePlatforms.Count} lives en cours";
+        ? $"Direct en cours sur {LivePlatforms[0].Name}"
+        : $"{LivePlatforms.Count} directs en cours";
 
     [RelayCommand]
     private void OpenLiveWatchPage(LivePlatformViewModel? platform)
@@ -268,7 +268,7 @@ public partial class StudioViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(RecordingButtonToolTip))]
     private string _recordingOutputDirectory = "";
 
-    public string StreamStatusText => IsStreaming ? "EN DIRECT" : "OFFLINE";
+    public string StreamStatusText => IsStreaming ? "EN DIRECT" : "HORS LIGNE";
     public string SceneBarStatusText => IsStreaming
         ? "En direct"
         : IsRecordingPaused ? "En pause" : IsRecording ? "Enregistrement" : "Prêt";
@@ -346,8 +346,8 @@ public partial class StudioViewModel : ViewModelBase
             var sceneText = scenes == 1 ? "1 scène" : $"{scenes} scènes";
             return (RecordProgram, scenes) switch
             {
-                (_, 0) when RecordProgram => "la scène active",
-                (true, _) => $"la scène active et {sceneText} à part",
+                (_, 0) when RecordProgram => "la scène à l'antenne",
+                (true, _) => $"la scène à l'antenne et {sceneText} à part",
                 (false, 0) => "rien",
                 _ => $"{sceneText} à part"
             };
@@ -486,7 +486,7 @@ public partial class StudioViewModel : ViewModelBase
         var scene = ActiveScene;
         if (scene == null || !StudioWorkspaceViewModel.HasVideoSource(scene))
         {
-            StreamError.ShowError("Aucune source vidéo dans la scène active.");
+            StreamError.ShowError("Aucune source vidéo dans la scène à l'antenne.");
             return;
         }
 
@@ -633,7 +633,7 @@ public partial class StudioViewModel : ViewModelBase
     private string WithLivesLeft(string message)
     {
         var live = StreamingProviders.All.Where(_liveProviders.Contains).Select(StreamingProviders.DisplayName).ToList();
-        return live.Count == 0 ? message : $"{message}{Environment.NewLine}Le live continue sur {string.Join(" et ", live)}.";
+        return live.Count == 0 ? message : $"{message}{Environment.NewLine}Le direct continue sur {string.Join(" et ", live)}.";
     }
 
     // One session per target: the program (following the active scene) if ticked, then each
@@ -666,7 +666,7 @@ public partial class StudioViewModel : ViewModelBase
         var takenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
         string Describe(SceneItemViewModel? target, string message) =>
-            targets.Count == 1 ? message : $"{target?.Name ?? "Scène active"} : {message}";
+            targets.Count == 1 ? message : $"{target?.Name ?? "Scène à l'antenne"} : {message}";
 
         foreach (var target in targets)
         {
@@ -674,7 +674,7 @@ public partial class StudioViewModel : ViewModelBase
             if (scene == null || !StudioWorkspaceViewModel.HasVideoSource(scene))
             {
                 failures.Add(Describe(target, target == null
-                    ? "Aucune source vidéo dans la scène active."
+                    ? "Aucune source vidéo dans la scène à l'antenne."
                     : "Cette scène n'a pas de source vidéo."));
                 continue;
             }

@@ -277,7 +277,7 @@ public partial class MulticamViewModel : ViewModelBase
     public string SpotlightPlaceholderText => !_previewRuntime.IsAvailable
         ? _previewRuntime.UnavailableMessage
         : SpotlightScene == null
-            ? "Aucune scène en sortie."
+            ? "Aucune scène à l'antenne."
             : !StudioWorkspaceViewModel.HasVideoSource(SpotlightScene)
                 ? "Pas de source vidéo"
                 : "";

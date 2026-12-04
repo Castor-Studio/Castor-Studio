@@ -115,7 +115,7 @@ public sealed class StudioDockFloatingTests
         var (factory, _) = CreateStudioLayout();
 
         Assert.Equal(
-            ["Aperçu", "Scène active", "Statut", "Diffusion & Enregistrement"],
+            ["Aperçu", "Scène à l'antenne", "Statut", "Direct et enregistrement"],
             factory.Panels().Select(panel => panel.Title));
     }
 

@@ -39,7 +39,7 @@ public partial class MainViewModel : ViewModelBase
 
     public string GlobalStatusText => _workspace.IsStreaming
         ? "EN DIRECT"
-        : IsRecordingPaused ? "PAUSE" : _workspace.IsRecording ? "REC" : "OFFLINE";
+        : IsRecordingPaused ? "PAUSE" : _workspace.IsRecording ? "REC" : "HORS LIGNE";
     // Colours come from the "session-state" styles (Controls.axaml), so they follow the theme.
     public bool IsOnAir => _workspace.IsStreaming || _workspace.IsRecording;
     public bool IsRecordingPaused => _workspace.RecordingState == RecordingState.Paused;
@@ -50,7 +50,7 @@ public partial class MainViewModel : ViewModelBase
     public IRelayCommand TogglePauseRecordingCommand => _studioViewModel.TogglePauseRecordingCommand;
 
     // The scene going out, next to the status badge so it reads from every workspace. Shown,
-    // not picked: the choice stays with the Studio's "Scène active" selector.
+    // not picked: the choice stays with the Studio's "Scène à l'antenne" selector.
     public SceneItemViewModel? ActiveScene => _workspace.ActiveScene;
 
     [ObservableProperty] private ViewModelBase? _currentPage;

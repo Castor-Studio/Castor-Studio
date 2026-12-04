@@ -92,7 +92,7 @@ internal sealed class LiveBroadcastService(IYouTubeLiveService youTube, ITwitchC
         {
             // The output is already stopped; auto-stop will end the broadcast on YouTube's side.
             return StudioRuntimeResult.Failure(
-                $"Le live est arrêté, mais YouTube n'a pas pu le terminer : {exception.Message}");
+                $"Le direct est arrêté, mais YouTube n'a pas pu le terminer : {exception.Message}");
         }
     }
 

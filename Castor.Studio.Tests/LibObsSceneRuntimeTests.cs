@@ -104,7 +104,7 @@ public sealed class LibObsSceneRuntimeTests
             ]
         };
 
-        Assert.Contains("un seul live", LibObsSceneRuntime.ValidateStreamingRequest(request));
+        Assert.Contains("un seul direct", LibObsSceneRuntime.ValidateStreamingRequest(request));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class LibObsSceneRuntimeTests
     [Fact]
     public void Live_refused_at_start_without_reason_names_its_platform()
     {
-        Assert.Equal("Le live YouTube s'est arrêté dès son démarrage.", LibObsSceneRuntime.FailedStreamingStartMessage(
+        Assert.Equal("Le direct YouTube s'est arrêté dès son démarrage.", LibObsSceneRuntime.FailedStreamingStartMessage(
             new ObsOutputStateChangedEventArgs(ObsOutputState.Stopped, ObsOutputStopCode.Success), "YouTube"));
         Assert.Equal("Twitch a refusé la clé de stream.", LibObsSceneRuntime.FailedStreamingStartMessage(
             new ObsOutputStateChangedEventArgs(ObsOutputState.Stopped, ObsOutputStopCode.InvalidStream), "Twitch"));

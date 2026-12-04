@@ -103,7 +103,7 @@ public sealed class YouTubeLiveService(HttpClient http, IAuthService auth) : IYo
                 // Live as soon as YouTube receives the stream, over when it stops: no YouTube Studio.
                 contentDetails = new { enableAutoStart = true, enableAutoStop = true }
             },
-            "Création du live YouTube impossible",
+            "Création du direct YouTube impossible",
             cancellationToken);
 
         try
@@ -114,7 +114,7 @@ public sealed class YouTubeLiveService(HttpClient http, IAuthService auth) : IYo
                 $"&part=id,contentDetails&streamId={Uri.EscapeDataString(streamId)}",
                 token,
                 body: null,
-                "Liaison du live YouTube au flux impossible",
+                "Liaison du direct YouTube au flux impossible",
                 cancellationToken);
         }
         catch
@@ -136,7 +136,7 @@ public sealed class YouTubeLiveService(HttpClient http, IAuthService auth) : IYo
             $"{LiveBroadcastsEndpoint}?part=id,status&id={Uri.EscapeDataString(broadcastId)}",
             token,
             body: null,
-            "Lecture du live YouTube impossible",
+            "Lecture du direct YouTube impossible",
             cancellationToken);
 
         var broadcast = found.Items.FirstOrDefault();
@@ -150,7 +150,7 @@ public sealed class YouTubeLiveService(HttpClient http, IAuthService auth) : IYo
             $"{LiveBroadcastsEndpoint}?part=id,status,contentDetails&broadcastStatus=active&broadcastType=all&maxResults=50",
             token,
             body: null,
-            "Lecture des lives YouTube impossible",
+            "Lecture des directs YouTube impossible",
             cancellationToken);
 
         foreach (var broadcast in active.Items.Where(item => item.ContentDetails?.BoundStreamId == streamId))
@@ -173,7 +173,7 @@ public sealed class YouTubeLiveService(HttpClient http, IAuthService auth) : IYo
                         $"&id={Uri.EscapeDataString(broadcast.Id)}&part=id,status",
                         token,
                         body: null,
-                        "Fin du live YouTube impossible",
+                        "Fin du direct YouTube impossible",
                         cancellationToken);
                 }
                 // Auto-stop got there first.
@@ -204,7 +204,7 @@ public sealed class YouTubeLiveService(HttpClient http, IAuthService auth) : IYo
         using var response = await http.SendAsync(request, cancellationToken);
         // Already gone is the goal reached.
         if (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound) return;
-        throw await FailureAsync(response, "Suppression du live YouTube impossible", cancellationToken);
+        throw await FailureAsync(response, "Suppression du direct YouTube impossible", cancellationToken);
     }
 
     private async Task TryDeleteBroadcastAsync(string broadcastId, string token)

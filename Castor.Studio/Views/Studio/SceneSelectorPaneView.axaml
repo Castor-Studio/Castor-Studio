@@ -119,7 +119,7 @@
                           SelectedItem="{Binding ActiveScene}"
                           PlaceholderText="Aucune scène"
                           MinWidth="200" VerticalAlignment="Center"
-                          ToolTip.Tip="Scène envoyée au live et à l'enregistrement"/>
+                          ToolTip.Tip="Scène à l'antenne, envoyée au direct et à l'enregistrement"/>
 				<ListBox Grid.Column="1" Classes="segmented" VerticalAlignment="Center"
                          ItemsSource="{Binding TransitionOptions}"
                          SelectedItem="{Binding SelectedTransition}"
@@ -153,7 +153,7 @@
                           SelectedItem="{Binding ActiveScene}"
                           PlaceholderText="Aucune scène"
                           HorizontalAlignment="Stretch"
-                          ToolTip.Tip="Scène envoyée au live et à l'enregistrement"/>
+                          ToolTip.Tip="Scène à l'antenne, envoyée au direct et à l'enregistrement"/>
 				<ListBox Classes="segmented" HorizontalAlignment="Center"
                          ItemsSource="{Binding TransitionOptions}"
                          SelectedItem="{Binding SelectedTransition}"

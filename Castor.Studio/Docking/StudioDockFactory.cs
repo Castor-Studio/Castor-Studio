@@ -20,9 +20,9 @@ public sealed partial class StudioDockFactory(object? paneContext, Func<IHostWin
         // the Studio page needs all four of them (see OnWindowClosing for what a closed
         // floating window does with the panels it was holding).
         var preview = new PreviewTool { Id = StudioDockIds.Preview, Title = "Aperçu", CanClose = false, CanFloat = true };
-        var sceneSelector = new SceneSelectorTool { Id = StudioDockIds.SceneSelector, Title = "Scène active", CanClose = false, CanFloat = true };
+        var sceneSelector = new SceneSelectorTool { Id = StudioDockIds.SceneSelector, Title = "Scène à l'antenne", CanClose = false, CanFloat = true };
         var status = new StatusTool { Id = StudioDockIds.Status, Title = "Statut", CanClose = false, CanFloat = true };
-        var streamControls = new StreamControlsTool { Id = StudioDockIds.StreamControls, Title = "Diffusion & Enregistrement", CanClose = false, CanFloat = true };
+        var streamControls = new StreamControlsTool { Id = StudioDockIds.StreamControls, Title = "Direct et enregistrement", CanClose = false, CanFloat = true };
 
         // Real screen-relative minimums are applied once the window is shown (see
         // StudioDockViewModel.ApplyScreenSize) - this is just a sane floor until then.
@@ -41,7 +41,7 @@ public sealed partial class StudioDockFactory(object? paneContext, Func<IHostWin
         var sceneSelectorDock = new ToolDock
         {
             Id = StudioDockIds.SceneSelectorDock,
-            Title = "Scène active",
+            Title = "Scène à l'antenne",
             ActiveDockable = sceneSelector,
             VisibleDockables = CreateList<IDockable>(sceneSelector),
             CanClose = false,
@@ -63,7 +63,7 @@ public sealed partial class StudioDockFactory(object? paneContext, Func<IHostWin
         var streamControlsDock = new ToolDock
         {
             Id = StudioDockIds.StreamControlsDock,
-            Title = "Diffusion & Enregistrement",
+            Title = "Direct et enregistrement",
             ActiveDockable = streamControls,
             VisibleDockables = CreateList<IDockable>(streamControls),
             CanClose = false,

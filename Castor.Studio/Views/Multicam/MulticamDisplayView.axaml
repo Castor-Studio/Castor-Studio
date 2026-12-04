@@ -110,7 +110,7 @@
                         IsVisible="{Binding SpotlightScene, Converter={x:Static ObjectConverters.IsNotNull}}"
                         HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0"
                         BorderThickness="1" CornerRadius="17" Height="34" Padding="14,0"
-                        ToolTip.Tip="Scène envoyée au stream et à l'enregistrement">
+                        ToolTip.Tip="Scène à l'antenne, envoyée au direct et à l'enregistrement">
 					<StackPanel Orientation="Horizontal" Spacing="7">
 						<Ellipse Width="7" Height="7" VerticalAlignment="Center"/>
 						<TextBlock Classes="state" Text="{Binding OutputLabel}"
@@ -182,7 +182,7 @@
                                            IsVisible="{Binding SpotlightScene, Converter={x:Static ObjectConverters.IsNotNull}}"
                                            TextTrimming="CharacterEllipsis"
                                            FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-								<TextBlock Grid.Column="0" Text="Aucune scène en sortie"
+								<TextBlock Grid.Column="0" Text="Aucune scène à l'antenne"
                                            IsVisible="{Binding SpotlightScene, Converter={x:Static ObjectConverters.IsNull}}"
                                            FontSize="14" VerticalAlignment="Center"
                                            Foreground="{DynamicResource AppFg4}"/>

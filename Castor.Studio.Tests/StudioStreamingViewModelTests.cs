@@ -240,7 +240,7 @@ public sealed class StudioStreamingViewModelTests
             var viewModel = fixture.ViewModel;
             Assert.False(viewModel.IsAccountConnected);
             Assert.False(viewModel.StartStreamingCommand.CanExecute(null));
-            Assert.Equal("Connectez un compte Twitch ou YouTube pour lancer le live.", viewModel.StartStreamingBlockedReason);
+            Assert.Equal("Connectez un compte Twitch ou YouTube pour passer en direct.", viewModel.StartStreamingBlockedReason);
             Assert.Equal("Twitch ou YouTube", viewModel.DestinationLabel);
 
             var requested = 0;
@@ -539,7 +539,7 @@ public sealed class StudioStreamingViewModelTests
             Assert.Equal(["Twitch", "YouTube"], fixture.ViewModel.LivePlatforms.Select(platform => platform.Name));
             Assert.Equal(["Castor", "Club TV"], fixture.ViewModel.LivePlatforms.Select(platform => platform.AccountName));
             Assert.Equal([false, true], fixture.ViewModel.LivePlatforms.Select(platform => platform.HasWatchUrl));
-            Assert.Equal("2 lives en cours", fixture.ViewModel.LivePlatformsToolTip);
+            Assert.Equal("2 directs en cours", fixture.ViewModel.LivePlatformsToolTip);
         }
         finally
         {
@@ -563,7 +563,7 @@ public sealed class StudioStreamingViewModelTests
             Assert.Equal([broadcast], fixture.Broadcasts.Ended);
             Assert.True(fixture.Workspace.IsStreaming);
             Assert.Equal("twitch", Assert.Single(fixture.ViewModel.LivePlatforms).ProviderId);
-            Assert.Equal("Live en cours sur Twitch", fixture.ViewModel.LivePlatformsToolTip);
+            Assert.Equal("Direct en cours sur Twitch", fixture.ViewModel.LivePlatformsToolTip);
 
             await fixture.ViewModel.StopLivePlatformCommand.ExecuteAsync(fixture.ViewModel.LivePlatforms[0]);
 
@@ -583,12 +583,12 @@ public sealed class StudioStreamingViewModelTests
         try
         {
             await fixture.ViewModel.StartStreamingCommand.ExecuteAsync(null);
-            fixture.StreamingRuntime.StopResult = StudioRuntimeResult.Failure("Arrêt du live YouTube impossible : erreur");
+            fixture.StreamingRuntime.StopResult = StudioRuntimeResult.Failure("Arrêt du direct YouTube impossible : erreur");
 
             await fixture.ViewModel.StopLivePlatformCommand.ExecuteAsync(fixture.ViewModel.LivePlatforms[1]);
 
             Assert.Equal(2, fixture.ViewModel.LivePlatforms.Count);
-            Assert.Equal("Arrêt du live YouTube impossible : erreur", fixture.ViewModel.StreamError.Text);
+            Assert.Equal("Arrêt du direct YouTube impossible : erreur", fixture.ViewModel.StreamError.Text);
         }
         finally
         {
@@ -640,7 +640,7 @@ public sealed class StudioStreamingViewModelTests
             Assert.Equal([broadcast], fixture.Broadcasts.Ended);
             Assert.Equal("", WatchUrlOf(fixture, "youtube"));
             Assert.Equal(
-                $"YouTube : Connexion refusée.{Environment.NewLine}Le live continue sur Twitch.",
+                $"YouTube : Connexion refusée.{Environment.NewLine}Le direct continue sur Twitch.",
                 fixture.ViewModel.StreamError.Text);
         }
         finally
@@ -664,7 +664,7 @@ public sealed class StudioStreamingViewModelTests
             Assert.Equal("twitch", Assert.Single(request.Destinations).ProviderId);
             Assert.True(fixture.Workspace.IsStreaming);
             Assert.Equal(
-                $"Le quota de l'API YouTube est épuisé.{Environment.NewLine}Le live continue sur Twitch.",
+                $"Le quota de l'API YouTube est épuisé.{Environment.NewLine}Le direct continue sur Twitch.",
                 fixture.ViewModel.StreamError.Text);
         }
         finally
@@ -708,7 +708,7 @@ public sealed class StudioStreamingViewModelTests
             Assert.Equal([broadcast], fixture.Broadcasts.Ended);
             Assert.Equal("twitch", Assert.Single(fixture.ViewModel.LivePlatforms).ProviderId);
             Assert.Equal(
-                $"La connexion au serveur YouTube a été interrompue.{Environment.NewLine}Le live continue sur Twitch.",
+                $"La connexion au serveur YouTube a été interrompue.{Environment.NewLine}Le direct continue sur Twitch.",
                 fixture.ViewModel.StreamError.Text);
 
             fixture.StreamingRuntime.RaiseState(false, "", "twitch");
@@ -850,14 +850,14 @@ public sealed class StudioStreamingViewModelTests
     public async Task A_broadcast_youtube_could_not_end_is_reported_after_the_stop()
     {
         var fixture = CreateFixture(ConnectedYouTube(), broadcasts: BroadcastsCreating(YouTubeBroadcast()));
-        fixture.Broadcasts.EndResult = StudioRuntimeResult.Failure("Le live est arrêté, mais YouTube n'a pas pu le terminer.");
+        fixture.Broadcasts.EndResult = StudioRuntimeResult.Failure("Le direct est arrêté, mais YouTube n'a pas pu le terminer.");
         try
         {
             await fixture.ViewModel.StartStreamingCommand.ExecuteAsync(null);
             await fixture.ViewModel.StopStreamingCommand.ExecuteAsync(null);
 
             Assert.False(fixture.Workspace.IsStreaming);
-            Assert.Equal("Le live est arrêté, mais YouTube n'a pas pu le terminer.", fixture.ViewModel.StreamError.Text);
+            Assert.Equal("Le direct est arrêté, mais YouTube n'a pas pu le terminer.", fixture.ViewModel.StreamError.Text);
         }
         finally
         {

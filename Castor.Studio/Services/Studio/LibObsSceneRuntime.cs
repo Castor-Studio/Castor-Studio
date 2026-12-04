@@ -231,7 +231,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             if (_recordings.Values.Any(session => !session.Ended && session.SceneId == sceneId))
                 return SceneRuntimeResult.Failure("Cette scène est utilisée par l'enregistrement en cours.");
             if (_streamingSceneId == sceneId)
-                return SceneRuntimeResult.Failure("Cette scène est utilisée par le live en cours.");
+                return SceneRuntimeResult.Failure("Cette scène est utilisée par le direct en cours.");
             if (!_scenes.TryGetValue(sceneId, out var scene))
                 return SceneRuntimeResult.Failure("Cette scène n'existe pas dans LibObs.");
 
@@ -953,7 +953,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             // to connect to a scene's own mix.
             if (!request.FollowsProgram && request.Container == RecordingContainer.WebM)
                 return StudioRuntimeResult.Failure(
-                    "Le format WebM n'enregistre que la scène active. Choisissez MP4 ou MKV pour enregistrer d'autres scènes.");
+                    "Le format WebM n'enregistre que la scène à l'antenne. Choisissez MP4 ou MKV pour enregistrer d'autres scènes.");
             if (!_scenes.TryGetValue(request.SceneId, out var scene))
                 return StudioRuntimeResult.Failure("Cette scène n'existe pas dans LibObs.");
             if (!_sources.TryGetValue(request.SceneId, out var sources) ||
@@ -967,7 +967,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             // already running (other recordings, a live): this one must fit what they use.
             var outputsRunning = _recordings.Count > 0 || _streams.Count > 0;
             var (runningOutputs, stopThem) = _streams.Count > 0
-                ? ("du live", "Arrêtez-le")
+                ? ("du direct", "Arrêtez-le")
                 : ("des autres enregistrements", "Arrêtez-les");
             if (outputsRunning && !AreSameVideoSettings(_videoSettings, CreateRecordingVideoSettings(request)))
                 return StudioRuntimeResult.Failure(
@@ -1228,7 +1228,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             if (!IsAvailable)
                 return ForEveryDestination(request, StudioRuntimeResult.Unavailable(UnavailableMessageForOperation()));
             if (_streams.Count > 0)
-                return ForEveryDestination(request, StudioRuntimeResult.Failure("Un live est déjà en cours."));
+                return ForEveryDestination(request, StudioRuntimeResult.Failure("Un direct est déjà en cours."));
             if (!_scenes.TryGetValue(request.Scene.Id, out var scene))
                 return ForEveryDestination(request,
                     StudioRuntimeResult.Failure("Cette scène n'existe pas dans LibObs."));
@@ -1245,7 +1245,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             var recording = _recordings.Count > 0;
             if (recording && _audioFormat != (request.AudioSampleRate, request.AudioChannels))
                 return ForEveryDestination(request, StudioRuntimeResult.Failure(
-                    "Les réglages audio ont changé depuis le début de l'enregistrement. Arrêtez-le avant de lancer le live."));
+                    "Les réglages audio ont changé depuis le début de l'enregistrement. Arrêtez-le avant de passer en direct."));
 
             try
             {
@@ -1258,7 +1258,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                 ReleaseProgramIfUnused();
                 ApplyPendingVideoSettingsIfIdle();
                 return ForEveryDestination(request,
-                    StudioRuntimeResult.Failure($"Démarrage du live impossible : {exception.Message}"));
+                    StudioRuntimeResult.Failure($"Démarrage du direct impossible : {exception.Message}"));
             }
 
             // All registered before the first start: a session released early must not take
@@ -1281,7 +1281,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                 catch (Exception exception)
                 {
                     startFailures[session.ProviderId] = StudioRuntimeResult.Failure(
-                        $"Démarrage du live {session.PlatformName} impossible : {exception.Message}");
+                        $"Démarrage du direct {session.PlatformName} impossible : {exception.Message}");
                     ReleaseStreamingSessionCore(session);
                 }
             }
@@ -1349,7 +1349,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             }
             catch (Exception exception)
             {
-                return StudioRuntimeResult.Failure($"Changement de scène du live impossible : {exception.Message}");
+                return StudioRuntimeResult.Failure($"Changement de scène du direct impossible : {exception.Message}");
             }
         }
     }
@@ -1392,7 +1392,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             catch (Exception exception)
             {
                 session.StopRequested = false;
-                return StudioRuntimeResult.Failure($"Arrêt du live {session.PlatformName} impossible : {exception.Message}");
+                return StudioRuntimeResult.Failure($"Arrêt du direct {session.PlatformName} impossible : {exception.Message}");
             }
         }
 
@@ -1738,11 +1738,11 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
     internal static string ValidateStreamingRequest(StreamingRequest request)
     {
         if (request.Scene.Id == Guid.Empty) return "L'identifiant de la scène est obligatoire.";
-        if (request.Destinations.Count == 0) return "Choisissez au moins une plateforme pour le live.";
+        if (request.Destinations.Count == 0) return "Choisissez au moins une plateforme pour le direct.";
         // Lives are keyed by platform: a second one would have nothing to tell it apart.
         if (request.Destinations.DistinctBy(destination => destination.ProviderId, StringComparer.Ordinal).Count()
             != request.Destinations.Count)
-            return "Une plateforme ne peut recevoir qu'un seul live à la fois.";
+            return "Une plateforme ne peut recevoir qu'un seul direct à la fois.";
         foreach (var destination in request.Destinations)
         {
             if (string.IsNullOrWhiteSpace(destination.StreamKey))
@@ -2063,7 +2063,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
     internal static string FailedStreamingStartMessage(ObsOutputStateChangedEventArgs state, string platformName)
     {
         var message = StreamingStopMessage(state, platformName);
-        return message.Length > 0 ? message : $"Le live {platformName} s'est arrêté dès son démarrage.";
+        return message.Length > 0 ? message : $"Le direct {platformName} s'est arrêté dès son démarrage.";
     }
 
     internal static string StreamingStopMessage(ObsOutputStateChangedEventArgs state, string platformName)
@@ -2076,8 +2076,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             ObsOutputStopCode.InvalidStream => $"{platformName} a refusé la clé de stream.",
             ObsOutputStopCode.Disconnected => $"La connexion au serveur {platformName} a été interrompue.",
             ObsOutputStopCode.EncodeError => "L'encodeur vidéo ou audio a rencontré une erreur.",
-            ObsOutputStopCode.Unsupported => "La configuration du live n'est pas prise en charge.",
-            _ => $"Le live s'est arrêté avec le code {state.StopCode}."
+            ObsOutputStopCode.Unsupported => "La configuration du direct n'est pas prise en charge.",
+            _ => $"Le direct s'est arrêté avec le code {state.StopCode}."
         };
     }
 

@@ -164,7 +164,7 @@
                                        FontSize="12.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource AppFg1}"
                                        VerticalAlignment="Center"
-                                       ToolTip.Tip="{Binding ActiveScene.Name, StringFormat='Scène active : {0}'}"/>
+                                       ToolTip.Tip="{Binding ActiveScene.Name, StringFormat='Scène à l’antenne : {0}'}"/>
 							<TextBlock Text="Aucune scène"
                                        IsVisible="{Binding ActiveScene, Converter={x:Static ObjectConverters.IsNull}}"
                                        FontSize="12.5"

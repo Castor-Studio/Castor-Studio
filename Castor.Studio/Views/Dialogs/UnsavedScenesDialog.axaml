@@ -53,12 +53,12 @@
                         Background="{DynamicResource AppSurface2}"
                         BorderBrush="{DynamicResource AppBorder2}" BorderThickness="1"
                         Foreground="{DynamicResource AppFg3}"/>
-				<Button Classes="dlg-btn" Content="Ne pas enregistrer"
+				<Button Classes="dlg-btn" Content="Quitter sans conserver"
                         Command="{Binding DontSaveCommand}"
                         Background="{DynamicResource AppSurface2}"
                         BorderBrush="{DynamicResource AppBorder2}" BorderThickness="1"
                         Foreground="{DynamicResource AppFg3}"/>
-				<Button Classes="dlg-btn" Content="Enregistrer"
+				<Button Classes="dlg-btn" Content="Conserver et quitter"
                         Command="{Binding SaveCommand}"
                         Background="{DynamicResource AppAccentFill}" Foreground="{DynamicResource AppOnAccentFg}" BorderThickness="0"/>
 			</StackPanel>

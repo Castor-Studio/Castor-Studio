@@ -23,7 +23,7 @@ public sealed partial class CrashNoticeDialogViewModel : ViewModelBase
 
     public string Message => Exit.ReportPath != null
         ? $"Castor Studio s'est arrêté à cause d'une erreur lors de la session du {StartedAtText}. "
-            + "Un rapport a été enregistré : joignez-le à votre retour pour nous aider à corriger le problème."
+            + "Un rapport a été créé : joignez-le à votre retour pour nous aider à corriger le problème."
         : $"Castor Studio ne s'est pas fermé normalement lors de la session du {StartedAtText} "
             + "(plantage ou arrêt forcé). Le journal de cette session peut nous aider à comprendre ce qui s'est passé.";
 

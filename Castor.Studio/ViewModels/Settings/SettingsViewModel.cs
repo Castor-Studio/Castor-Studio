@@ -60,7 +60,7 @@ public partial class SettingsViewModel : ViewModelBase
 
         Sections.Add(new()
         {
-            Title = "Streaming",
+            Title = "Direct",
             ViewModel = streamingSettingsViewModel,
             SelectCommand = SelectSectionCommand
         });

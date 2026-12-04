@@ -54,7 +54,7 @@ public sealed class ApplicationSettings
     private static string WithoutAngleBrackets(string? text) =>
         (text ?? "").Replace("<", "").Replace(">", "");
 
-    // Chosen in the "Scène active" bar; applies to live and recording.
+    // Chosen in the "Scène à l'antenne" bar; applies to live and recording.
     public SceneTransitionKind SceneTransitionKind { get; set; } = SceneTransition.Default.Kind;
     public int SceneTransitionDurationMs { get; set; } = SceneTransition.DefaultDurationMs;
 

@@ -17,6 +17,17 @@
 			<Setter Property="BorderThickness" Value="0"/>
 			<Setter Property="CornerRadius" Value="6"/>
 			<Setter Property="Cursor" Value="Hand"/>
+			<!-- Same green as the button that opened the flyout: one action, one colour. -->
+			<Setter Property="Background" Value="{DynamicResource AppGoLiveFill}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppGoLiveFg}"/>
+		</Style>
+		<Style Selector="Button.flyout-start:pointerover /template/ ContentPresenter">
+			<Setter Property="Background" Value="{DynamicResource AppGoLiveFillHover}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppGoLiveFg}"/>
+		</Style>
+		<Style Selector="Button.flyout-start:pressed /template/ ContentPresenter">
+			<Setter Property="Background" Value="{DynamicResource AppGoLiveFill}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppGoLiveFg}"/>
 		</Style>
 	</UserControl.Styles>
 
@@ -38,18 +49,18 @@
                                   Stroke="{StaticResource AppGoLiveFg}" StrokeThickness="2" StrokeLineCap="Round"/>
 						</Canvas>
 					</Viewbox>
-					<TextBlock Text="DIFFUSER EN DIRECT" VerticalAlignment="Center"/>
+					<TextBlock Text="PASSER EN DIRECT…" VerticalAlignment="Center"/>
 				</StackPanel>
 				<Button.Flyout>
 					<Flyout Placement="Top">
 						<StackPanel Width="280" Spacing="12" Margin="4"
                                     controls:FlyoutActions.Error="{Binding StreamError.Text}">
-							<TextBlock Text="DÉMARRER LE STREAM"
+							<TextBlock Text="PASSER EN DIRECT"
                                        FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"/>
 							<Rectangle Height="1" Fill="{DynamicResource AppBorder2}"/>
 							<!-- Destination and account only: the outgoing scene is already in the status bar, and is
-							     chosen in the "Scène active" selector. -->
-							<!-- One account: its name. Two: a tick per platform, from Settings › Streaming; DÉMARRER
+							     chosen in the "Scène à l'antenne" selector. -->
+							<!-- One account: its name. Two: a tick per platform, from Settings › Direct; "Démarrer le direct"
 							     saves the ticks back there. -->
 							<StackPanel Spacing="4">
 								<TextBlock Text="Destination" Foreground="{DynamicResource AppFg3}" FontSize="11"/>
@@ -81,7 +92,7 @@
 							<!-- Title, description and visibility, kept for the next live. The title goes to every
 							     ticked platform; the rest only exists on YouTube. -->
 							<StackPanel Spacing="4" IsVisible="{Binding IsAccountConnected}">
-								<TextBlock Text="Titre du live" Foreground="{DynamicResource AppFg3}" FontSize="11"/>
+								<TextBlock Text="Titre du direct" Foreground="{DynamicResource AppFg3}" FontSize="11"/>
 								<TextBox Text="{Binding GoLiveTitle}"
                                          MaxLength="{Binding LiveTitleMaxLength}"
                                          PlaceholderText="Live Castor Studio"
@@ -138,11 +149,10 @@
                                     FontSize="12" FontWeight="SemiBold"
                                     Content="Connecter un compte"
                                     ToolTip.Tip="Ouvre Paramètres › Comptes"/>
-							<Button Content="DÉMARRER"
+							<Button Content="Démarrer le direct"
                                     Command="{Binding StartStreamingCommand}"
                                     controls:FlyoutActions.CloseOnSuccess="True"
-                                    Classes="flyout-start"
-                                    Background="{DynamicResource StatusOkBrush}" Foreground="{DynamicResource AppOnStatusFg}"/>
+                                    Classes="flyout-start"/>
 							<TextBlock Text="{Binding StartStreamingBlockedReason}"
                                        IsVisible="{Binding !IsAccountConnected}"
                                        Foreground="{DynamicResource AppFg4}" FontSize="11"
@@ -157,7 +167,7 @@
 			     stops them one by one, as the recordings' list does. -->
 			<Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStreaming}">
 				<Button Grid.Column="0" Margin="3" HorizontalAlignment="Stretch" VerticalAlignment="Center" HorizontalContentAlignment="Center"
-                        Content="ARRÊTER LE LIVE"
+                        Content="ARRÊTER LE DIRECT"
                         IsEnabled="{Binding !IsStreamingTransition}"
                         Command="{Binding StopStreamingCommand}"
                         Classes="ctrl-btn"
@@ -167,14 +177,14 @@
                         x:Name="LivePlatformsButton"
                         Content="⋯"
                         ToolTip.Tip="{Binding LivePlatformsToolTip}"
-                        AutomationProperties.Name="Lives en cours"
+                        AutomationProperties.Name="Directs en cours"
                         Classes="ctrl-btn"
                         Background="{DynamicResource AppSurface2}" Foreground="{DynamicResource AppFg3}"
                         BorderBrush="{DynamicResource AppBorder}">
 					<Button.Flyout>
 						<Flyout Placement="Top">
 							<StackPanel Width="320" Spacing="10" Margin="4">
-								<TextBlock Text="LIVES EN COURS"
+								<TextBlock Text="DIRECTS EN COURS"
                                            FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"/>
 								<Rectangle Height="1" Fill="{DynamicResource AppBorder2}"/>
 								<ItemsControl ItemsSource="{Binding LivePlatforms}">
@@ -203,13 +213,13 @@
                                                                 IsVisible="{Binding HasWatchUrl}"
                                                                 Command="{Binding $parent[ItemsControl].((vm:StudioViewModel)DataContext).OpenLiveWatchPageCommand, FallbackValue={x:Null}}"
                                                                 CommandParameter="{Binding}"
-                                                                ToolTip.Tip="Ouvrir la page publique du live"
+                                                                ToolTip.Tip="Ouvrir la page publique du direct"
                                                                 Background="{DynamicResource AppSurface3}" Foreground="{DynamicResource AppFg2}"
                                                                 BorderBrush="{DynamicResource AppBorder}" BorderThickness="1"/>
 														<Button Content="Arrêter" FontSize="11" Padding="10,4" CornerRadius="5"
                                                                 Command="{Binding $parent[ItemsControl].((vm:StudioViewModel)DataContext).StopLivePlatformCommand, FallbackValue={x:Null}}"
                                                                 CommandParameter="{Binding}"
-                                                                ToolTip.Tip="Arrêter ce live ; les autres continuent"
+                                                                ToolTip.Tip="Arrêter ce direct ; les autres continuent"
                                                                 Background="{DynamicResource AppStopBg}" Foreground="{DynamicResource StatusErrorBrush}"
                                                                 BorderBrush="{DynamicResource AppStopBorder}" BorderThickness="1"/>
 													</StackPanel>
@@ -252,8 +262,8 @@
 								<Rectangle Height="1" Fill="{DynamicResource AppBorder2}"/>
 								<CheckBox IsChecked="{Binding RecordProgram}">
 									<StackPanel Spacing="1">
-										<TextBlock Text="Scène active" FontSize="12" Foreground="{DynamicResource AppFg1}"/>
-										<TextBlock Text="Suit les changements de scène, comme aujourd'hui"
+										<TextBlock Text="Scène à l'antenne" FontSize="12" Foreground="{DynamicResource AppFg1}"/>
+										<TextBlock Text="Suit les changements de scène à l'antenne"
                                                    FontSize="10" Foreground="{DynamicResource AppFg4}"/>
 									</StackPanel>
 								</CheckBox>

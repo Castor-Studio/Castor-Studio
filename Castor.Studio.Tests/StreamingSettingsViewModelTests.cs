@@ -114,7 +114,7 @@ public sealed class StreamingSettingsViewModelTests
         Option(page, "youtube").IsSelected = true;
 
         Assert.True(page.IsDirty);
-        Assert.Equal("2 lives en même temps : prévoyez environ 8000 kbps d'envoi.", page.DestinationHint);
+        Assert.Equal("2 directs en même temps : prévoyez environ 8000 kbps d'envoi.", page.DestinationHint);
         var saved = new ApplicationSettings();
         page.Save(saved);
         Assert.Equal(["twitch", "youtube"], saved.StreamingProviderIds);

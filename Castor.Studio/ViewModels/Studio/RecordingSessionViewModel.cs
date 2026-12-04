@@ -39,7 +39,7 @@ public sealed partial class RecordingSessionViewModel : ViewModelBase
     // Null rather than "": an empty tip would still pop up as a blank box.
     public string? PauseToolTip => CanPause ? null : PauseUnavailableReason;
 
-    public string Name => Scene?.Name ?? "Scène active";
+    public string Name => Scene?.Name ?? "Scène à l'antenne";
     public string Detail => FollowsProgram
         ? $"En ce moment : {_workspace.ActiveScene?.Name ?? "aucune scène"}"
         : "Enregistrée à part, dans son propre fichier";

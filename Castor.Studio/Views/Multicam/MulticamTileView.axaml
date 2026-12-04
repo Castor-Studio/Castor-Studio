@@ -100,7 +100,7 @@
 				<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
                             IsVisible="{Binding IsOnAir}"
                             Margin="10,0,0,0" VerticalAlignment="Center"
-                            ToolTip.Tip="Scène envoyée au stream et à l'enregistrement">
+                            ToolTip.Tip="Scène à l'antenne, envoyée au direct et à l'enregistrement">
 					<Ellipse Width="7" Height="7" VerticalAlignment="Center"/>
 					<TextBlock Text="{Binding OutputLabel}"
                                FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>

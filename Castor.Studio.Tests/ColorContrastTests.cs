@@ -9,6 +9,8 @@ namespace Castor.Studio.Tests;
 public sealed class ColorContrastTests
 {
     private const double Text = 4.5;
+    // A control outline or a meaningful mark (WCAG 1.4.11).
+    private const double UiMark = 3.0;
 
     // Every surface a text brush is laid on: panels, cards, badges, hover and selection.
     private static readonly string[] TextBackgrounds =
@@ -43,6 +45,9 @@ public sealed class ColorContrastTests
         ("AppRecFillFg", "AppRecFillHover", Text),
         // The ✕ of an error MessageBar under the pointer.
         ("AppFg1", "AppErrorBorder", Text),
+        // A Stop button's tint barely differs from its card: its outline has to carry it.
+        ("AppStopBorder", "AppSurface", UiMark),
+        ("AppStopBorder", "AppSurface2", UiMark),
     ];
 
     public static TheoryData<string> Themes => new() { "Dark", "Light" };

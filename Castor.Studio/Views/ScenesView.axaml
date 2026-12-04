@@ -17,7 +17,7 @@
 									<StackPanel Spacing="4">
 										<TextBlock Text="Nom de la scène" Foreground="{DynamicResource AppFg3}" FontSize="11"/>
 										<TextBox Text="{Binding NewSceneName, UpdateSourceTrigger=PropertyChanged}"
-											PlaceholderText="Ex: Match Live"
+											PlaceholderText="Ex. : Match en direct"
 											Background="{DynamicResource AppSurface2}"
 											BorderBrush="{DynamicResource AppBorder2}"
 											Foreground="{DynamicResource AppFg2}"

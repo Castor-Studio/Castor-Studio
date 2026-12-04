@@ -52,7 +52,7 @@ public partial class StreamingSettingsViewModel : SettingsSectionViewModel
     // One line under the ticks: how to go live on both, or, once both are ticked, the upload it
     // takes, since each platform receives the whole stream.
     public string DestinationHint => SelectedDestinationCount > 1
-        ? $"{SelectedDestinationCount} lives en même temps : prévoyez environ " +
+        ? $"{SelectedDestinationCount} directs en même temps : prévoyez environ " +
           $"{SelectedDestinationCount * (int)StreamingBitrate} kbps d'envoi."
         : "Cochez plusieurs plateformes pour y diffuser en même temps.";
 

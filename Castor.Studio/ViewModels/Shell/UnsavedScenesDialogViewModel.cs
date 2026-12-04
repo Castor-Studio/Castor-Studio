@@ -13,8 +13,8 @@ public enum UnsavedScenesChoice
 // choice (Escape, the close button) keeps the app open.
 public sealed partial class UnsavedScenesDialogViewModel : ViewModelBase
 {
-    public string Title => "Scènes non enregistrées";
-    public string Message => "Les scènes ont été modifiées. Voulez-vous les enregistrer avant de quitter ?";
+    public string Title => "Scènes modifiées";
+    public string Message => "Les modifications des scènes ne sont pas encore conservées. Les conserver avant de quitter ?";
 
     public event Action<UnsavedScenesChoice>? CloseRequested;
 

@@ -139,7 +139,7 @@ public sealed class CrashReportingTests : IDisposable
         var killed = new CrashNoticeDialogViewModel(new UncleanExit(Now, null), @"C:\logs");
 
         Assert.Equal(@"C:\logs\crash.txt", crashed.ShownPath);
-        Assert.Contains("Un rapport a été enregistré", crashed.Message);
+        Assert.Contains("Un rapport a été créé", crashed.Message);
         Assert.Equal(@"C:\logs", killed.ShownPath);
         Assert.Contains("arrêt forcé", killed.Message);
     }
