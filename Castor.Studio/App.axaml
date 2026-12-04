@@ -10,6 +10,7 @@
              xmlns:shellVm="using:CastorApplication.ViewModels.Shell"
              xmlns:shellViews="using:CastorApplication.Views.Shell"
              xmlns:docking="using:CastorApplication.Docking"
+             xmlns:customVm="using:CastorApplication.ViewModels.CustomSources"
              xmlns:studioViews="using:CastorApplication.Views.Studio"
              xmlns:mcViews="using:CastorApplication.Views.Multicam"
              x:Class="CastorApplication.App"
@@ -35,6 +36,8 @@
         <DataTemplate DataType="{x:Type docking:SceneSelectorTool}"><studioViews:SceneSelectorPaneView DataContext="{Binding Context}"/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:StatusTool}"><studioViews:StatusPaneView DataContext="{Binding Context}"/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:StreamControlsTool}"><studioViews:StreamControlsPaneView DataContext="{Binding Context}"/></DataTemplate>
+        <!-- The controls of each custom source kind, inside its panel (CustomSourcePaneView). -->
+        <DataTemplate DataType="{x:Type customVm:TimerSourceViewModel}"><studioViews:TimerSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:CustomSourceTool}"><studioViews:CustomSourcePaneView DataContext="{Binding Context}"/></DataTemplate>
     </Application.DataTemplates>
 
