@@ -41,7 +41,9 @@ public sealed class AddSourceDialogViewModelTests
 
         await viewModel.Refresh(CancellationToken.None);
 
-        Assert.Equal(9, viewModel.Categories.Count);
+        // The app's own custom sources (the timer) come last.
+        Assert.Equal(10, viewModel.Categories.Count);
+        Assert.Equal(AddSourceCategoryKind.Custom, viewModel.Categories[^1].Kind);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Monitors).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Windows).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Cameras).Count);

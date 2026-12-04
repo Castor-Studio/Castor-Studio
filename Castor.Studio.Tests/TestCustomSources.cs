@@ -12,11 +12,11 @@ internal sealed class CounterSource : CustomSourceViewModel
 {
     public const string Key = "test-counter";
 
-    public static CustomSourceType Type { get; } = new(
+    public static CustomSourceType Kind { get; } = new(
         Key, "Compteur", SourceIcons.Text, "Compte ce qu'on lui dit",
         (type, context) => new CounterSource(type, context));
 
-    public static CustomSourceCatalog Catalog { get; } = new([Type]);
+    public static CustomSourceCatalog Catalog { get; } = new([Kind]);
 
     private TimeSpan? _refresh;
 

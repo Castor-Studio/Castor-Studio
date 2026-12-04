@@ -47,6 +47,14 @@ public abstract partial class CustomSourceViewModel : ViewModelBase, IDisposable
     /// </summary>
     public virtual TimeSpan? RefreshInterval => null;
 
+    /// <summary>
+    /// Called on every tick, before the text is computed again: a kind whose state moves on its
+    /// own (a countdown reaching zero) settles it here, so <see cref="Format"/> stays a pure read.
+    /// </summary>
+    protected internal virtual void Advance()
+    {
+    }
+
     /// <summary>The settings to save with the scene.</summary>
     public abstract JsonObject SaveSettings();
 
