@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,7 +12,7 @@ public sealed record ScoreSettings
     public string HomeName { get; init; } = "Domicile";
     public string AwayName { get; init; } = "Extérieur";
 
-    // What the source shows, with placeholders for the names and the scores (ScoreTemplate).
+    // What the source shows, with placeholders for the names and the scores (TextTemplate).
     public string Template { get; init; } = DefaultTemplate;
 
     // What the large buttons of the dock add or take away, beside +1 and -1.
@@ -49,79 +48,5 @@ public sealed record ScoreSettings
         {
             return Default;
         }
-    }
-}
-
-/// <summary>
-/// Turns a score's template into its text. Placeholders are written between braces and are not
-/// case sensitive; a brace on its own is written twice.
-/// </summary>
-internal static class ScoreTemplate
-{
-    public const string Home = "home";
-    public const string HomeScore = "homeScore";
-    public const string Away = "away";
-    public const string AwayScore = "awayScore";
-
-    private static readonly string[] Placeholders = [Home, HomeScore, Away, AwayScore];
-
-    /// <summary>What is wrong with the template, in the operator's words; null when it can be shown.</summary>
-    public static string? Check(string template) => Render(template, _ => "", out var error) == null ? error : null;
-
-    /// <summary>The text for these values, or null (and why) when the template cannot be shown.</summary>
-    public static string? Render(string template, Func<string, string> value, out string error)
-    {
-        error = "";
-        if (string.IsNullOrWhiteSpace(template))
-        {
-            error = "Le modèle est vide.";
-            return null;
-        }
-
-        var text = new StringBuilder();
-        for (var index = 0; index < template.Length; index++)
-        {
-            var character = template[index];
-            var next = index + 1 < template.Length ? template[index + 1] : '\0';
-
-            if (character == '{' && next == '{' || character == '}' && next == '}')
-            {
-                text.Append(character);
-                index++;
-                continue;
-            }
-
-            if (character == '}')
-            {
-                error = "Une accolade « } » ferme sans avoir été ouverte. Pour l'afficher, écrivez « }} ».";
-                return null;
-            }
-
-            if (character != '{')
-            {
-                text.Append(character);
-                continue;
-            }
-
-            var end = template.IndexOf('}', index + 1);
-            if (end < 0)
-            {
-                error = "Une accolade « { » n'est pas fermée. Pour l'afficher, écrivez « {{ ».";
-                return null;
-            }
-
-            var written = template[(index + 1)..end].Trim();
-            var name = Placeholders.FirstOrDefault(placeholder => string.Equals(placeholder, written, StringComparison.OrdinalIgnoreCase));
-            if (name == null)
-            {
-                error = $"« {{{written}}} » n'existe pas. Utilisez {{home}}, {{homeScore}}, {{away}} ou {{awayScore}}.";
-                return null;
-            }
-
-            text.Append(value(name));
-            index = end;
-        }
-
-        return text.ToString();
     }
 }

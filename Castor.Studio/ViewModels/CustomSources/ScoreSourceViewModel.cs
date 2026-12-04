@@ -28,6 +28,12 @@ public sealed partial class ScoreSourceViewModel : CustomSourceViewModel
 
     private static readonly string[] ScoreProperties = [nameof(HomeScore), nameof(AwayScore), nameof(CanReset)];
 
+    private const string Home = "home";
+    private const string HomeScorePlaceholder = "homeScore";
+    private const string Away = "away";
+    private const string AwayScorePlaceholder = "awayScore";
+    private static readonly TextTemplate Placeholders = new(Home, HomeScorePlaceholder, Away, AwayScorePlaceholder);
+
     private ScoreSettings _settings;
     private int _home;
     private int _away;
@@ -41,7 +47,7 @@ public sealed partial class ScoreSourceViewModel : CustomSourceViewModel
         : base(type, context)
     {
         _settings = ScoreSettings.FromJson(context.Settings);
-        _templateError = ScoreTemplate.Check(_settings.Template) ?? "";
+        _templateError = Check(_settings.Template);
         _shownTemplate = _templateError.Length == 0 ? _settings.Template : ScoreSettings.DefaultTemplate;
     }
 
@@ -64,7 +70,7 @@ public sealed partial class ScoreSourceViewModel : CustomSourceViewModel
         get => _settings.Template;
         set
         {
-            _templateError = ScoreTemplate.Check(value ?? "") ?? "";
+            _templateError = Check(value ?? "");
             if (_templateError.Length == 0) _shownTemplate = value!;
             Change(_settings with { Template = value ?? "" });
         }
@@ -116,13 +122,17 @@ public sealed partial class ScoreSourceViewModel : CustomSourceViewModel
     public bool CanReset => _home != 0 || _away != 0;
 
     public override string Format() =>
-        ScoreTemplate.Render(_shownTemplate, Value, out _) ?? "";
+        Placeholders.Render(_shownTemplate, Value, out _) ?? "";
 
-    private string Value(string placeholder) => placeholder switch
+    // What is wrong with a template, in the operator's words; empty when it can be shown.
+    private string Check(string template) =>
+        Placeholders.Render(template, Value, out var error) == null ? error : "";
+
+    private string? Value(string placeholder) => placeholder switch
     {
-        ScoreTemplate.Home => _settings.HomeName,
-        ScoreTemplate.Away => _settings.AwayName,
-        ScoreTemplate.HomeScore => _home.ToString(CultureInfo.InvariantCulture),
+        Home => _settings.HomeName,
+        Away => _settings.AwayName,
+        HomeScorePlaceholder => _home.ToString(CultureInfo.InvariantCulture),
         _ => _away.ToString(CultureInfo.InvariantCulture)
     };
 

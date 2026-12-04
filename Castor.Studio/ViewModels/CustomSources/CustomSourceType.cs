@@ -28,7 +28,7 @@ public sealed record CustomSourceType(
 public sealed class CustomSourceCatalog(IReadOnlyList<CustomSourceType> types)
 {
     // Every kind shipped with the app. Each custom source adds itself here.
-    public static CustomSourceCatalog Builtin { get; } = new([TimerSourceViewModel.Kind, ScoreSourceViewModel.Kind, ClockSourceViewModel.Kind]);
+    public static CustomSourceCatalog Builtin { get; } = new([TimerSourceViewModel.Kind, ScoreSourceViewModel.Kind, ClockSourceViewModel.Kind, CounterSourceViewModel.Kind]);
 
     public IReadOnlyList<CustomSourceType> Types { get; } = types;
 
