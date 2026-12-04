@@ -33,7 +33,8 @@ public static class SceneExportMapper
         OriginPath = source.OriginPath,
         VideoCaptureKind = source.VideoCaptureKind,
         AudioCaptureKind = source.AudioCaptureKind,
-        Layout = source.Layout is { } layout ? ToExport(layout) : null
+        Layout = source.Layout is { } layout ? ToExport(layout) : null,
+        Text = source.Text is { } text ? ToExport(text) : null
     };
 
     private static SourceDefinition FromExport(SourceExport source) => new()
@@ -47,8 +48,49 @@ public static class SceneExportMapper
         OriginPath = source.OriginPath,
         VideoCaptureKind = source.VideoCaptureKind,
         AudioCaptureKind = source.AudioCaptureKind,
-        Layout = source.Layout is { } layout ? FromExport(layout) : null
+        Layout = source.Layout is { } layout ? FromExport(layout) : null,
+        Text = source.Text is { } text ? FromExport(text) : null
     };
+
+    private static TextSourceExport ToExport(TextSourceSettings text) => new()
+    {
+        Text = text.Text,
+        FontFamily = text.FontFamily,
+        FontSize = text.FontSize,
+        Bold = text.Bold,
+        Italic = text.Italic,
+        Color = text.Color,
+        Opacity = text.Opacity,
+        Alignment = text.Alignment,
+        BackgroundColor = text.BackgroundColor,
+        BackgroundOpacity = text.BackgroundOpacity,
+        Outline = text.Outline,
+        OutlineSize = text.OutlineSize,
+        OutlineColor = text.OutlineColor,
+        FixedBox = text.FixedBox,
+        BoxWidth = text.BoxWidth,
+        BoxHeight = text.BoxHeight
+    };
+
+    private static TextSourceSettings FromExport(TextSourceExport text) => new TextSourceSettings
+    {
+        Text = text.Text,
+        FontFamily = text.FontFamily,
+        FontSize = text.FontSize,
+        Bold = text.Bold,
+        Italic = text.Italic,
+        Color = text.Color,
+        Opacity = text.Opacity,
+        Alignment = text.Alignment,
+        BackgroundColor = text.BackgroundColor,
+        BackgroundOpacity = text.BackgroundOpacity,
+        Outline = text.Outline,
+        OutlineSize = text.OutlineSize,
+        OutlineColor = text.OutlineColor,
+        FixedBox = text.FixedBox,
+        BoxWidth = text.BoxWidth,
+        BoxHeight = text.BoxHeight
+    }.Normalized();
 
     private static SourceLayoutExport ToExport(SourceLayout layout) => new()
     {

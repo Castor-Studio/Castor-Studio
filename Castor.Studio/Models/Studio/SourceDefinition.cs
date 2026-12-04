@@ -16,6 +16,9 @@ public sealed class SourceDefinition
     public VideoCaptureKind? VideoCaptureKind { get; set; }
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
+    // What a text source shows and how. Null for every other kind of source.
+    public TextSourceSettings? Text { get; set; }
+
     // The engine owns the composition: this is only a copy read from it when saving, and given
     // back to it when loading. Null when nothing was read (older files, engine unavailable).
     public SourceLayout? Layout { get; set; }

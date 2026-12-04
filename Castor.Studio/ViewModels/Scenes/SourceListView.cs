@@ -16,7 +16,8 @@ public enum SourceListFilter
     All,
     Video,
     Audio,
-    Media
+    Media,
+    Text
 }
 
 // One entry of the sources sort/filter flyout. Exactly one of Sort / Filter is set.
@@ -62,6 +63,7 @@ public static class SourceListView
         SourceListFilter.Video => source.Kind == SourceKind.Video,
         SourceListFilter.Audio => source.Kind == SourceKind.Audio,
         SourceListFilter.Media => source.Kind == SourceKind.Media,
+        SourceListFilter.Text => source.Kind == SourceKind.Text,
         _ => true
     };
 
@@ -70,6 +72,7 @@ public static class SourceListView
     {
         SourceKind.Video => 0,
         SourceKind.Media => 1,
-        _ => 2
+        SourceKind.Text => 2,
+        _ => 3
     };
 }

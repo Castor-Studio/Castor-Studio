@@ -279,6 +279,34 @@
 						</Grid>
 						</Grid>
 
+						<!-- Text: only what to show here, the style is set afterwards from the source list -->
+						<StackPanel Grid.Row="0" IsVisible="{Binding IsTextCategory}" Spacing="6">
+							<TextBlock Text="Texte à afficher"
+                                       Foreground="{DynamicResource AppFg3}" FontSize="11"/>
+							<TextBox Text="{Binding TextContent}"
+                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                     Height="140" VerticalContentAlignment="Top"
+                                     FontSize="12" Padding="8,5"
+                                     Background="{DynamicResource AppSurface2}"
+                                     Foreground="{DynamicResource AppFg1}"
+                                     BorderBrush="{DynamicResource AppBorder2}"
+                                     CornerRadius="5"/>
+
+							<TextBlock Text="Nom" Margin="0,6,0,0"
+                                       Foreground="{DynamicResource AppFg3}" FontSize="11"/>
+							<TextBox Text="{Binding TextName}"
+                                     PlaceholderText="{Binding TextNamePlaceholder}"
+                                     FontSize="12" Padding="8,5"
+                                     Background="{DynamicResource AppSurface2}"
+                                     Foreground="{DynamicResource AppFg1}"
+                                     BorderBrush="{DynamicResource AppBorder2}"
+                                     CornerRadius="5"/>
+
+							<TextBlock TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppFg5}" FontSize="10"
+                                       Text="Police, taille, couleurs et contour se règlent ensuite depuis la liste des sources, avec le bouton ✎ de la source."/>
+						</StackPanel>
+
 						<controls:MessageBar Grid.Row="1" Margin="0,8,0,0"
                                              Text="{Binding CatalogMessage.Text}"
                                              IsError="{Binding CatalogMessage.IsError}"
