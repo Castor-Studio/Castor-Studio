@@ -26,6 +26,10 @@ public partial class SourceItemViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isRenaming;
 
+    // What a text source shows, as last accepted by the engine. Null for other kinds.
+    [ObservableProperty]
+    private TextSourceSettings? _textSettings;
+
     // What a color source paints, as last accepted by the engine. Null for other kinds.
     [ObservableProperty]
     private ColorSourceSettings? _colorFillSettings;
@@ -53,6 +57,7 @@ public partial class SourceItemViewModel : ViewModelBase
             _ => "Audio"
         },
         SourceKind.Media => "Média",
+        SourceKind.Text => "Texte",
         SourceKind.Color => "Couleur",
         _ => "Source"
     };
@@ -71,11 +76,13 @@ public partial class SourceItemViewModel : ViewModelBase
         SourceKind.Audio => AudioCaptureKind is Models.Studio.AudioCaptureKind.Microphone or Models.Studio.AudioCaptureKind.CameraMic
             ? SourceIcons.Mic
             : SourceIcons.Volume,
+        SourceKind.Text => SourceIcons.Text,
         SourceKind.Color => SourceIcons.Palette,
         _ => SourceIcons.Movie
     };
 
     public bool IsFileSource => Origin == SourceOrigin.File;
+    public bool IsTextSource => Kind == SourceKind.Text;
     public bool IsColorSource => Kind == SourceKind.Color;
 
     public SourceItemViewModel(SourceDefinition source)
@@ -90,6 +97,7 @@ public partial class SourceItemViewModel : ViewModelBase
         OriginPath = source.OriginPath;
         VideoCaptureKind = source.VideoCaptureKind;
         AudioCaptureKind = source.AudioCaptureKind;
+        _textSettings = source.Text;
         _colorFillSettings = source.ColorFill;
     }
 
@@ -105,6 +113,7 @@ public partial class SourceItemViewModel : ViewModelBase
         OriginPath = OriginPath,
         VideoCaptureKind = VideoCaptureKind,
         AudioCaptureKind = AudioCaptureKind,
+        Text = TextSettings,
         ColorFill = ColorFillSettings
     };
 
@@ -114,6 +123,7 @@ public partial class SourceItemViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(IconPath));
+        OnPropertyChanged(nameof(IsTextSource));
         OnPropertyChanged(nameof(IsColorSource));
     }
 }

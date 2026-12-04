@@ -5,18 +5,22 @@ public enum SourceKind
     Video = 0,
     Audio = 1,
     Media = 2,
-    // Saved as numbers: 3 and 4 belong to text and image sources.
+    Text = 3,
+    // Saved as numbers: 4 belongs to image sources.
     Color = 5
 }
 
+// Saved as numbers: new values only ever go at the end.
 public enum SourceOrigin
 {
     HardwareVideo,
     HardwareAudio,
     Network,
     File,
-    // Saved as a number: 4 belongs to text sources.
-    Color = 5
+    // Content written in Castor itself: nothing to open on the machine.
+    Text,
+    // Painted by the engine itself, like a text: nothing to open either.
+    Color
 }
 
 public enum VideoCaptureKind
@@ -25,9 +29,7 @@ public enum VideoCaptureKind
     Monitor,
     Camera,
     Network,
-    File,
-    // Saved as a number: 4 belongs to text sources.
-    Color = 5
+    File
 }
 
 public enum AudioCaptureKind
@@ -36,7 +38,5 @@ public enum AudioCaptureKind
     LoopbackWindow,
     Microphone,
     CameraMic,
-    File,
-    // Saved as a number: 4 belongs to text sources.
-    Color = 5
+    File
 }

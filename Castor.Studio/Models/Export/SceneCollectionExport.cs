@@ -40,8 +40,32 @@ public sealed class SourceExport
 
     public SourceLayoutExport? Layout { get; set; }
 
+    // Text sources only.
+    public TextSourceExport? Text { get; set; }
+
     // Color sources only.
     public ColorSourceExport? ColorFill { get; set; }
+}
+
+// Defaults match TextSourceSettings: a field missing from a file keeps the default look.
+public sealed class TextSourceExport
+{
+    public string Text { get; set; } = TextSourceSettings.DefaultText;
+    public string FontFamily { get; set; } = TextSourceSettings.DefaultFontFamily;
+    public int FontSize { get; set; } = TextSourceSettings.Default.FontSize;
+    public bool Bold { get; set; }
+    public bool Italic { get; set; }
+    public string Color { get; set; } = TextSourceSettings.Default.Color;
+    public int Opacity { get; set; } = TextSourceSettings.Default.Opacity;
+    public TextSourceAlignment Alignment { get; set; }
+    public string BackgroundColor { get; set; } = TextSourceSettings.Default.BackgroundColor;
+    public int BackgroundOpacity { get; set; }
+    public bool Outline { get; set; }
+    public int OutlineSize { get; set; } = TextSourceSettings.Default.OutlineSize;
+    public string OutlineColor { get; set; } = TextSourceSettings.Default.OutlineColor;
+    public bool FixedBox { get; set; }
+    public int BoxWidth { get; set; } = TextSourceSettings.Default.BoxWidth;
+    public int BoxHeight { get; set; } = TextSourceSettings.Default.BoxHeight;
 }
 
 public sealed class SourceLayoutExport

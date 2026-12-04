@@ -39,8 +39,8 @@ public partial class ScenesView : UserControl
     // From the preview, a flyout opened by the menu hangs off the preview itself.
     private IEnumerable<Control> SourceListActions(Guid sourceId) => SourceListActions(sourceId, ScenePreview);
 
-    // What can be done from the list: rename, a color's look, a file's loop, remove. Remove
-    // comes last and in red, like "Supprimer" in a scene's menu.
+    // What can be done from the list: rename, a text's content, a color's look, a file's loop,
+    // remove. Remove comes last and in red, like "Supprimer" in a scene's menu.
     private IEnumerable<Control> SourceListActions(Guid sourceId, Control anchor)
     {
         if (DataContext is not ScenesViewModel viewModel) yield break;
@@ -48,6 +48,11 @@ public partial class ScenesView : UserControl
 
         yield return SourceMenu.Item("Renommer", CompositionIcons.Rename,
             () => viewModel.BeginRenameSourceCommand.Execute(source));
+        if (source.IsTextSource)
+        {
+            yield return SourceMenu.Item("Modifier le texte…", SourceIcons.Text,
+                () => OpenTextEditor(source, anchor));
+        }
         if (source.IsColorSource)
         {
             yield return SourceMenu.Item("Modifier la couleur…", SourceIcons.Palette,
@@ -62,6 +67,32 @@ public partial class ScenesView : UserControl
         yield return new Separator();
         yield return SourceMenu.Item("Retirer de la scène", CompositionIcons.Remove,
             () => viewModel.RemoveSourceCommand.Execute(source), isDanger: true);
+    }
+
+    private void OnEditTextSourceClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SourceItemViewModel source } button) OpenTextEditor(source, button);
+    }
+
+    // Content and style are edited in a flyout beside what asked for it; every change goes to
+    // the engine as it is made, so closing the flyout is all there is to "confirm".
+    private void OpenTextEditor(SourceItemViewModel source, Control anchor)
+    {
+        if (DataContext is not ScenesViewModel viewModel) return;
+
+        viewModel.BeginEditTextSourceCommand.Execute(source);
+        if (viewModel.TextSourceEditor is not { } editor || editor.Source != source) return;
+
+        var flyout = new Flyout
+        {
+            Placement = PlacementMode.LeftEdgeAlignedTop,
+            Content = new TextSourceEditorView { DataContext = editor }
+        };
+        flyout.Closed += (_, _) =>
+        {
+            if (viewModel.TextSourceEditor == editor) viewModel.EndEditTextSourceCommand.Execute(null);
+        };
+        flyout.ShowAt(anchor);
     }
 
     private void OnEditColorSourceClick(object? sender, RoutedEventArgs e)

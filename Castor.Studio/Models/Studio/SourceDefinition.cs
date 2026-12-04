@@ -16,6 +16,8 @@ public sealed class SourceDefinition
     public VideoCaptureKind? VideoCaptureKind { get; set; }
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
+    // What a text source shows and how. Null for every other kind of source.
+    public TextSourceSettings? Text { get; set; }
     // What a color source paints, and its size. Null for every other kind of source.
     public ColorSourceSettings? ColorFill { get; set; }
 
