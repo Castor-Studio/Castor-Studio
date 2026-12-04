@@ -50,7 +50,7 @@ public sealed class AddSourceDialogViewModelTests
     }
 
     [Fact]
-    public async Task Search_filters_current_category_and_files_expose_one_media_choice()
+    public async Task Search_filters_current_category_and_files_expose_media_and_image_choices()
     {
         var runtime = new FakeSourceRuntime
         {
@@ -69,8 +69,12 @@ public sealed class AddSourceDialogViewModelTests
         viewModel.SearchText = "";
         viewModel.SelectCategoryCommand.Execute(
             viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Files));
-        var media = Assert.Single(viewModel.VisibleItems);
-        Assert.IsType<AddSourceResult.Media>(media.FixedResult);
+        Assert.Collection(viewModel.VisibleItems,
+            media => Assert.IsType<AddSourceResult.Media>(media.FixedResult),
+            image => Assert.IsType<AddSourceResult.Image>(image.FixedResult));
+
+        viewModel.SearchText = "png";
+        Assert.IsType<AddSourceResult.Image>(Assert.Single(viewModel.VisibleItems).FixedResult);
     }
 
     [Fact]
@@ -306,6 +310,7 @@ public sealed class AddSourceDialogViewModelTests
         public SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId) => SourceRuntimeResult.Success();
         public SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName) =>
             SourceRuntimeResult.Success(requestedName);

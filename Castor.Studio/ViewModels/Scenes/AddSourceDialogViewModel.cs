@@ -13,6 +13,7 @@ public abstract record AddSourceResult
     public sealed record Audio(AudioSourceOption Option) : AddSourceResult;
     public sealed record Media : AddSourceResult;
     public sealed record Text(string Name, string Content) : AddSourceResult;
+    public sealed record Image : AddSourceResult;
     public sealed record ColorFill(string Name, string Color) : AddSourceResult;
 
     public sealed record Network(string Name, string Url) : AddSourceResult
@@ -170,6 +171,13 @@ public partial class AddSourceDialogViewModel : ViewModelBase
                 Detail = "Vidéo ou audio — mp4, mkv, mov, webm, mp3, wav, flac…",
                 IconPath = IconMovie,
                 FixedResult = new AddSourceResult.Media()
+            },
+            new()
+            {
+                Title = "Image",
+                Detail = "png, jpg, gif animé, webp, bmp, tga, psd",
+                IconPath = SourceIcons.Photo,
+                FixedResult = new AddSourceResult.Image()
             }
         ];
         _selectedCategory = Categories[1];

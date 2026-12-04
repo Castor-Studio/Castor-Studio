@@ -35,6 +35,7 @@ public static class SceneExportMapper
         AudioCaptureKind = source.AudioCaptureKind,
         Layout = source.Layout is { } layout ? ToExport(layout) : null,
         Text = source.Text is { } text ? ToExport(text) : null,
+        UnloadWhenHidden = source.UnloadWhenHidden,
         ColorFill = source.ColorFill is { } fill ? ToExport(fill) : null
     };
 
@@ -51,6 +52,7 @@ public static class SceneExportMapper
         AudioCaptureKind = source.AudioCaptureKind,
         Layout = source.Layout is { } layout ? FromExport(layout) : null,
         Text = source.Text is { } text ? FromExport(text) : null,
+        UnloadWhenHidden = source.UnloadWhenHidden,
         ColorFill = source.ColorFill is { } fill ? FromExport(fill) : null
     };
 

@@ -38,6 +38,9 @@ public sealed class SourceExport
     public VideoCaptureKind? VideoCaptureKind { get; set; }
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
+    // Images only.
+    public bool UnloadWhenHidden { get; set; }
+
     public SourceLayoutExport? Layout { get; set; }
 
     // Text sources only.

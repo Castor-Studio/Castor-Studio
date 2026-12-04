@@ -117,6 +117,7 @@ public sealed class SettingsNavigationTests
         public Task<string?> PickVideoFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickAudioFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickMediaFileAsync() => Task.FromResult<string?>(null);
+        public Task<string?> PickImageFileAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickSceneExportFileAsync() => Task.FromResult<string?>(null);
         public Task<IReadOnlyList<string>> PickSceneImportFilesAsync() => Task.FromResult<IReadOnlyList<string>>([]);
     }

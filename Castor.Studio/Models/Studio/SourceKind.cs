@@ -6,7 +6,7 @@ public enum SourceKind
     Audio = 1,
     Media = 2,
     Text = 3,
-    // Saved as numbers: 4 belongs to image sources.
+    Image = 4,
     Color = 5
 }
 

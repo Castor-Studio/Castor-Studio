@@ -24,6 +24,9 @@ internal abstract record SourceAddRequest(Guid SourceId, string RequestedName)
     public sealed record Text(Guid SourceId, string RequestedName, TextSourceSettings Settings)
         : SourceAddRequest(SourceId, RequestedName);
 
+    public sealed record Image(Guid SourceId, string RequestedName, string FilePath, bool UnloadWhenHidden)
+        : SourceAddRequest(SourceId, RequestedName);
+
     public sealed record ColorFill(Guid SourceId, string RequestedName, ColorSourceSettings Settings)
         : SourceAddRequest(SourceId, RequestedName);
 
@@ -143,6 +146,13 @@ internal interface ISourceRuntime
     /// its layer and its transform. A refused update leaves it as it was.
     /// </summary>
     SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings);
+
+    /// <summary>
+    /// Points an image source at a file and sets whether it is freed while hidden, in place: the
+    /// source keeps its name, its layer and its transform. A missing file is accepted, the source
+    /// then shows nothing until it is given one that exists.
+    /// </summary>
+    SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden);
 
     /// <summary>
     /// Stacking order the engine holds for this scene, from foreground to background. This is

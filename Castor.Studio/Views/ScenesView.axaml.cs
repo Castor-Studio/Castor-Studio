@@ -40,7 +40,7 @@ public partial class ScenesView : UserControl
     private IEnumerable<Control> SourceListActions(Guid sourceId) => SourceListActions(sourceId, ScenePreview);
 
     // What can be done from the list: rename, a text's content, a color's look, a file's loop,
-    // remove. Remove comes last and in red, like "Supprimer" in a scene's menu.
+    // an image's file, remove. Remove comes last and in red, like "Supprimer" in a scene's menu.
     private IEnumerable<Control> SourceListActions(Guid sourceId, Control anchor)
     {
         if (DataContext is not ScenesViewModel viewModel) yield break;
@@ -58,10 +58,17 @@ public partial class ScenesView : UserControl
             yield return SourceMenu.Item("Modifier la couleur…", SourceIcons.Palette,
                 () => OpenColorEditor(source, anchor));
         }
-        if (source.IsFileSource)
+        if (source.IsLoopable)
         {
             yield return SourceMenu.Item("Lire en boucle", CompositionIcons.Loop,
                 () => viewModel.ToggleMediaLoopCommand.Execute(source), isChecked: source.Loop);
+        }
+        if (source.IsImageSource)
+        {
+            yield return SourceMenu.Item("Remplacer l'image…", SourceIcons.Photo,
+                () => viewModel.ReplaceImageFileCommand.Execute(source));
+            yield return SourceMenu.Item("Décharger quand masquée", CompositionIcons.Restore,
+                () => viewModel.ToggleImageUnloadCommand.Execute(source), isChecked: source.UnloadWhenHidden);
         }
 
         yield return new Separator();

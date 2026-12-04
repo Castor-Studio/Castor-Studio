@@ -508,6 +508,52 @@ public sealed class LibObsSceneRuntimeTests
     }
 
     [Fact]
+    public async Task Native_runtime_shows_an_image_and_swaps_its_file_in_place()
+    {
+        var runtime = _runtime;
+        var sceneId = Guid.NewGuid();
+        var folder = Path.Combine(Path.GetTempPath(), $"castor-images-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var small = WriteBitmap(Path.Combine(folder, "small.bmp"), 40, 20);
+            var large = WriteBitmap(Path.Combine(folder, "large.bmp"), 96, 48);
+            Assert.True(runtime.IsAvailable, runtime.UnavailableMessage);
+            Assert.True(runtime.CreateScene(sceneId, "Image test").IsSuccess);
+
+            var imageId = Guid.NewGuid();
+            var added = runtime.AddSource(sceneId, new SourceAddRequest.Image(imageId, "Logo", small, false));
+            Assert.True(added.IsSuccess, added.Message);
+            Assert.Equal((40, 20), await WaitForSourceSize(runtime, sceneId, imageId, 40));
+
+            Assert.True(runtime.UpdateImageSource(sceneId, imageId, large, false).IsSuccess);
+            Assert.Equal((96, 48), await WaitForSourceSize(runtime, sceneId, imageId, 96));
+
+            // No preview or output shows this scene: an image allowed to unload lets its picture go.
+            Assert.True(runtime.UpdateImageSource(sceneId, imageId, large, true).IsSuccess);
+            Assert.Equal((0, 0), await WaitForSourceSize(runtime, sceneId, imageId, 0));
+
+            // A file gone missing keeps the source: it shows nothing until given a file again.
+            var missingId = Guid.NewGuid();
+            var missing = runtime.AddSource(sceneId,
+                new SourceAddRequest.Image(missingId, "Absent", Path.Combine(folder, "gone.png"), false));
+            Assert.True(missing.IsSuccess, missing.Message);
+
+            var mediaId = Guid.NewGuid();
+            Assert.True(runtime.AddSource(sceneId, new SourceAddRequest.Media(mediaId, "Son", _mediaPath, false)).IsSuccess);
+            Assert.False(runtime.UpdateImageSource(sceneId, mediaId, large, false).IsSuccess);
+            Assert.False(runtime.UpdateImageSource(sceneId, Guid.NewGuid(), large, false).IsSuccess);
+
+            Assert.True(runtime.RemoveScene(sceneId).IsSuccess);
+        }
+        finally
+        {
+            RemoveScenes(sceneId);
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Native_runtime_paints_a_color_and_resizes_it_in_place()
     {
         var runtime = _runtime;
@@ -552,6 +598,50 @@ public sealed class LibObsSceneRuntimeTests
             var read = runtime.GetSceneComposition(sceneId).Composition.Sources.Single(source => source.SourceId == sourceId);
             return (read.SourceWidth, read.SourceHeight);
         }
+    }
+
+    // An image is read when its source is set, not when it is first drawn; the wait only covers a
+    // slow machine.
+    private static async Task<(int Width, int Height)> WaitForSourceSize(
+        LibObsSceneRuntime runtime, Guid sceneId, Guid sourceId, int expectedWidth)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        SourceTransform? read = null;
+        while (!timeout.IsCancellationRequested)
+        {
+            read = runtime.GetSceneComposition(sceneId).Composition.Sources.Single(source => source.SourceId == sourceId);
+            if (read.SourceWidth == expectedWidth) break;
+            await Task.Delay(50);
+        }
+        return (read!.SourceWidth, read.SourceHeight);
+    }
+
+    // An uncompressed 24-bit bitmap: the smallest picture libobs reads without a codec.
+    private static string WriteBitmap(string path, int width, int height)
+    {
+        var stride = (width * 3 + 3) / 4 * 4;
+        var pixels = stride * height;
+        using var writer = new BinaryWriter(File.Create(path));
+        writer.Write((byte)'B');
+        writer.Write((byte)'M');
+        writer.Write(54 + pixels);
+        writer.Write(0);
+        writer.Write(54);
+        writer.Write(40);
+        writer.Write(width);
+        writer.Write(height);
+        writer.Write((short)1);
+        writer.Write((short)24);
+        writer.Write(0);
+        writer.Write(pixels);
+        writer.Write(2835);
+        writer.Write(2835);
+        writer.Write(0);
+        writer.Write(0);
+        var row = new byte[stride];
+        for (var x = 0; x < width; x++) row[x * 3 + 2] = 0xFF;
+        for (var y = 0; y < height; y++) writer.Write(row);
+        return path;
     }
 
     [Fact]

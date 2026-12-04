@@ -96,6 +96,7 @@ public sealed class SourceZoomTests
         public SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId) => SourceRuntimeResult.Success();
         public SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName) => SourceRuntimeResult.Success();
         public SourceOrderResult GetSourceOrder(Guid sceneId) => SourceOrderResult.Success([]);

@@ -126,6 +126,33 @@ public sealed class AvaloniaFilePickerService : IFilePickerService
         return files.Count > 0 ? files[0].Path.LocalPath : null;
     }
 
+    // The formats OBS's image source reads.
+    public async Task<string?> PickImageFileAsync()
+    {
+        if (Application.Current?.ApplicationLifetime
+            is not IClassicDesktopStyleApplicationLifetime desktop)
+            return null;
+
+        var topLevel = TopLevel.GetTopLevel(desktop.MainWindow);
+        if (topLevel == null) return null;
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choisir une image",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Images")
+                {
+                    Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp", "*.tga", "*.psd"]
+                },
+                new FilePickerFileType("Tous les fichiers") { Patterns = ["*.*"] }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].Path.LocalPath : null;
+    }
+
     public async Task<string?> PickSceneExportFileAsync()
     {
         if (Application.Current?.ApplicationLifetime
