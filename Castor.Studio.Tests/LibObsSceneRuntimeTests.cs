@@ -282,6 +282,55 @@ public sealed class LibObsSceneRuntimeTests
     }
 
     [Fact]
+    public async Task Native_runtime_draws_a_text_source_and_restyles_it_in_place()
+    {
+        var runtime = _runtime;
+        var sceneId = Guid.NewGuid();
+        try
+        {
+            Assert.True(runtime.IsAvailable, runtime.UnavailableMessage);
+            Assert.True(runtime.CreateScene(sceneId, "Text test").IsSuccess);
+
+            var sourceId = Guid.NewGuid();
+            var added = runtime.AddSource(sceneId,
+                new SourceAddRequest.Text(sourceId, "Titre", TextSourceSettings.Default with { Text = "Castor" }));
+            Assert.True(added.IsSuccess, added.Message);
+            Assert.True((await WaitForSourceSizeAsync(sceneId, size => size.Width > 0)).Width > 0);
+
+            // A fixed box gives the source exactly that size, whatever the text.
+            var boxed = TextSourceSettings.Default with { Text = "Castor", FixedBox = true, BoxWidth = 500, BoxHeight = 120 };
+            var updated = runtime.UpdateTextSource(sceneId, sourceId, boxed);
+            Assert.True(updated.IsSuccess, updated.Message);
+            Assert.Equal((500, 120), await WaitForSourceSizeAsync(sceneId, size => size == (500, 120)));
+
+            var mediaId = Guid.NewGuid();
+            Assert.True(runtime.AddSource(sceneId,
+                new SourceAddRequest.Media(mediaId, "Clip", _mediaPath, true)).IsSuccess);
+            Assert.False(runtime.UpdateTextSource(sceneId, mediaId, boxed).IsSuccess);
+        }
+        finally
+        {
+            RemoveScenes(sceneId);
+        }
+
+        async Task<(double Width, double Height)> WaitForSourceSizeAsync(
+            Guid scene, Func<(double Width, double Height), bool> ready)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            (double Width, double Height) size = default;
+            while (!timeout.IsCancellationRequested)
+            {
+                var text = Assert.Single(runtime.GetSceneComposition(scene).Composition.Sources);
+                size = (text.SourceWidth, text.SourceHeight);
+                if (ready(size)) break;
+                await Task.Delay(50);
+            }
+
+            return size;
+        }
+    }
+
+    [Fact]
     public void Native_runtime_adds_an_unreachable_rtmp_camera_and_refuses_another_scheme()
     {
         var runtime = _runtime;

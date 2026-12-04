@@ -40,7 +40,7 @@ public sealed class AddSourceDialogViewModelTests
 
         await viewModel.Refresh(CancellationToken.None);
 
-        Assert.Equal(7, viewModel.Categories.Count);
+        Assert.Equal(8, viewModel.Categories.Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Monitors).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Windows).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Cameras).Count);
@@ -104,6 +104,34 @@ public sealed class AddSourceDialogViewModelTests
         Assert.False(viewModel.CanConfirm);
         viewModel.NetworkUrl = "rtmp://192.168.1.20/live/camera";
         Assert.True(viewModel.CanConfirm);
+    }
+
+    [Fact]
+    public void Text_needs_content_and_falls_back_to_a_default_name()
+    {
+        var viewModel = new AddSourceDialogViewModel(new FakeSourceRuntime(), null);
+        viewModel.SelectCategoryCommand.Execute(
+            viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Text));
+        AddSourceResult? result = null;
+        viewModel.CloseRequested += closed => result = closed;
+
+        Assert.True(viewModel.IsTextCategory);
+        Assert.False(viewModel.IsListCategory);
+        Assert.False(viewModel.IsNetworkCategory);
+        // The field starts filled, so the source shows something on the preview right away.
+        Assert.True(viewModel.CanConfirm);
+
+        viewModel.TextContent = "   ";
+        Assert.False(viewModel.CanConfirm);
+        viewModel.ConfirmCommand.Execute(null);
+        Assert.Null(result);
+
+        viewModel.TextContent = "Pause\nOn revient vite";
+        viewModel.ConfirmCommand.Execute(null);
+
+        var text = Assert.IsType<AddSourceResult.Text>(result);
+        Assert.Equal("Texte", text.Name);
+        Assert.Equal("Pause\nOn revient vite", text.Content);
     }
 
     [Theory]
@@ -247,6 +275,7 @@ public sealed class AddSourceDialogViewModelTests
 
         public SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId) => SourceRuntimeResult.Success();
         public SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName) =>
             SourceRuntimeResult.Success(requestedName);
         public SourceOrderResult GetSourceOrder(Guid sceneId) => SourceOrderResult.Success([]);

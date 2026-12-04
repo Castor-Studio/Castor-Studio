@@ -21,6 +21,9 @@ internal abstract record SourceAddRequest(Guid SourceId, string RequestedName)
     public sealed record Media(Guid SourceId, string RequestedName, string FilePath, bool Loop)
         : SourceAddRequest(SourceId, RequestedName);
 
+    public sealed record Text(Guid SourceId, string RequestedName, TextSourceSettings Settings)
+        : SourceAddRequest(SourceId, RequestedName);
+
     public sealed record Network(Guid SourceId, string RequestedName, string Url)
         : SourceAddRequest(SourceId, RequestedName)
     {
@@ -124,6 +127,12 @@ internal interface ISourceRuntime
     SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId);
     SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop);
     SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName);
+
+    /// <summary>
+    /// Gives a text source new content and style, applied in place: the source keeps its name,
+    /// its layer and its transform. A refused update leaves it as it was.
+    /// </summary>
+    SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings);
 
     /// <summary>
     /// Stacking order the engine holds for this scene, from foreground to background. This is
