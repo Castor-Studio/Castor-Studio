@@ -379,7 +379,7 @@ public sealed class TimerSourceTests
     [Fact]
     public void The_timer_is_offered_by_the_app_under_its_own_name_and_icon()
     {
-        var kind = Assert.Single(CustomSourceCatalog.Builtin.Types);
+        var kind = CustomSourceCatalog.Builtin.Find(TimerSourceViewModel.Key);
         Assert.Same(TimerSourceViewModel.Kind, kind);
 
         var source = TimerSource(null);
