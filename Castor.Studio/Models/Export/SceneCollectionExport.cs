@@ -39,6 +39,9 @@ public sealed class SourceExport
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
     public SourceLayoutExport? Layout { get; set; }
+
+    // Color sources only.
+    public ColorSourceExport? ColorFill { get; set; }
 }
 
 public sealed class SourceLayoutExport
@@ -55,4 +58,13 @@ public sealed class SourceLayoutExport
     public double Zoom { get; set; } = SourceZoom.MinFactor;
     public double ZoomCenterX { get; set; } = 0.5;
     public double ZoomCenterY { get; set; } = 0.5;
+}
+
+// Defaults match ColorSourceSettings: a field missing from a file keeps the default.
+public sealed class ColorSourceExport
+{
+    public string Color { get; set; } = ColorSourceSettings.DefaultColor;
+    public int Opacity { get; set; } = ColorSourceSettings.Default.Opacity;
+    public int Width { get; set; } = ColorSourceSettings.Default.Width;
+    public int Height { get; set; } = ColorSourceSettings.Default.Height;
 }

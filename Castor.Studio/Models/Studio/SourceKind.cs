@@ -4,7 +4,9 @@ public enum SourceKind
 {
     Video = 0,
     Audio = 1,
-    Media = 2
+    Media = 2,
+    // Saved as numbers: 3 and 4 belong to text and image sources.
+    Color = 5
 }
 
 public enum SourceOrigin
@@ -12,7 +14,9 @@ public enum SourceOrigin
     HardwareVideo,
     HardwareAudio,
     Network,
-    File
+    File,
+    // Saved as a number: 4 belongs to text sources.
+    Color = 5
 }
 
 public enum VideoCaptureKind
@@ -21,7 +25,9 @@ public enum VideoCaptureKind
     Monitor,
     Camera,
     Network,
-    File
+    File,
+    // Saved as a number: 4 belongs to text sources.
+    Color = 5
 }
 
 public enum AudioCaptureKind
@@ -30,5 +36,7 @@ public enum AudioCaptureKind
     LoopbackWindow,
     Microphone,
     CameraMic,
-    File
+    File,
+    // Saved as a number: 4 belongs to text sources.
+    Color = 5
 }

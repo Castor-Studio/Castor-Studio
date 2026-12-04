@@ -65,6 +65,8 @@ public partial class ScenesViewModel : ViewModelBase
     private SceneItemViewModel? _observedSourcesScene;
     [ObservableProperty] private SourceItemViewModel? _sourceBeingRenamed;
     [ObservableProperty] private string _renameSourceName = "";
+    // The color source being edited, if any.
+    [ObservableProperty] private ColorSourceEditorViewModel? _colorSourceEditor;
 
     public IReadOnlyList<SourceListOption> SourceSortOptions { get; } =
     [
@@ -79,7 +81,8 @@ public partial class ScenesViewModel : ViewModelBase
         SourceListOption.ForFilter("Toutes", SourceListFilter.All),
         SourceListOption.ForFilter("Vidéo", SourceListFilter.Video),
         SourceListOption.ForFilter("Audio", SourceListFilter.Audio),
-        SourceListOption.ForFilter("Média", SourceListFilter.Media)
+        SourceListOption.ForFilter("Média", SourceListFilter.Media),
+        SourceListOption.ForFilter("Couleur", SourceListFilter.Color)
     ];
 
     public bool IsSourceListCustomized => SourceSort != SourceListSort.SceneOrder || SourceFilter != SourceListFilter.All;
@@ -319,6 +322,7 @@ public partial class ScenesViewModel : ViewModelBase
     private void ObserveSources(SceneItemViewModel? scene)
     {
         EndSourceRename();
+        ColorSourceEditor = null;
         if (_observedSourcesScene != null)
             _observedSourcesScene.Sources.CollectionChanged -= OnSelectedSceneSourcesChanged;
         _observedSourcesScene = scene;
@@ -733,8 +737,24 @@ public partial class ScenesViewModel : ViewModelBase
             case AddSourceResult.Network network:
                 AddNetworkCamera(SelectedScene, network.Name, network.Url);
                 break;
+            case AddSourceResult.ColorFill fill:
+                AddColorSource(SelectedScene, fill.Name, fill.Color);
+                break;
         }
     }
+
+    [RelayCommand]
+    private void BeginEditColorSource(SourceItemViewModel source)
+    {
+        var scene = SelectedScene;
+        if (scene?.Sources.Contains(source) != true || !source.IsColorSource) return;
+
+        ColorSourceEditor = new ColorSourceEditorViewModel(
+            _sourceRuntime, scene.Id, source, BaseCanvasWidth, BaseCanvasHeight);
+    }
+
+    [RelayCommand]
+    private void EndEditColorSource() => ColorSourceEditor = null;
 
     [RelayCommand]
     private void RemoveSource(SourceItemViewModel source)
@@ -750,6 +770,7 @@ public partial class ScenesViewModel : ViewModelBase
         }
 
         scene.Sources.Remove(source);
+        if (ColorSourceEditor?.Source == source) ColorSourceEditor = null;
         SourceOperationStatus = SyncSourceOrder(scene);
     }
 
@@ -1014,11 +1035,29 @@ public partial class ScenesViewModel : ViewModelBase
         AddSource(scene, definition, new SourceAddRequest.Network(definition.Id, definition.Name, url));
     }
 
+    // A new color fills the canvas: it is meant as a background until resized.
+    private void AddColorSource(SceneItemViewModel scene, string name, string color)
+    {
+        var settings = ColorSourceSettings.ForCanvas(BaseCanvasWidth, BaseCanvasHeight, color);
+        var definition = new SourceDefinition
+        {
+            Name = name,
+            Kind = SourceKind.Color,
+            Color = "#f472b6",
+            Origin = SourceOrigin.Color,
+            OriginLabel = "Couleur",
+            ColorFill = settings
+        };
+        AddSource(scene, definition, new SourceAddRequest.ColorFill(definition.Id, definition.Name, settings));
+    }
+
     // A device that is not plugged in is still recreated, like OBS does: the source keeps its
     // place and its layout, and shows nothing while the device is missing.
     private static SourceAddRequest CreateImportRequest(SourceDefinition source) => source.Origin switch
     {
         SourceOrigin.Network => new SourceAddRequest.Network(source.Id, source.Name, source.OriginPath),
+        SourceOrigin.Color => new SourceAddRequest.ColorFill(source.Id, source.Name,
+            source.ColorFill ?? ColorSourceSettings.Default),
         SourceOrigin.HardwareVideo => new SourceAddRequest.Video(source.Id, source.Name, new CaptureSourceOption(
             source.OriginPath, source.OriginLabel, source.VideoCaptureKind!.Value, source.OriginPath)),
         SourceOrigin.HardwareAudio => new SourceAddRequest.Audio(source.Id, source.Name, new AudioSourceOption(
@@ -1087,6 +1126,15 @@ public partial class ScenesViewModel : ViewModelBase
                 !string.IsNullOrWhiteSpace(source.OriginPath))
             {
                 source.Kind = SourceKind.Audio;
+                normalized.Add(source);
+                continue;
+            }
+
+            // A color has nothing to open: what it paints travels with it.
+            if (source.Origin == SourceOrigin.Color)
+            {
+                source.Kind = SourceKind.Color;
+                source.ColorFill = (source.ColorFill ?? ColorSourceSettings.Default).Normalized();
                 normalized.Add(source);
                 continue;
             }

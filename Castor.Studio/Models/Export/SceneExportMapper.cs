@@ -33,7 +33,8 @@ public static class SceneExportMapper
         OriginPath = source.OriginPath,
         VideoCaptureKind = source.VideoCaptureKind,
         AudioCaptureKind = source.AudioCaptureKind,
-        Layout = source.Layout is { } layout ? ToExport(layout) : null
+        Layout = source.Layout is { } layout ? ToExport(layout) : null,
+        ColorFill = source.ColorFill is { } fill ? ToExport(fill) : null
     };
 
     private static SourceDefinition FromExport(SourceExport source) => new()
@@ -47,8 +48,25 @@ public static class SceneExportMapper
         OriginPath = source.OriginPath,
         VideoCaptureKind = source.VideoCaptureKind,
         AudioCaptureKind = source.AudioCaptureKind,
-        Layout = source.Layout is { } layout ? FromExport(layout) : null
+        Layout = source.Layout is { } layout ? FromExport(layout) : null,
+        ColorFill = source.ColorFill is { } fill ? FromExport(fill) : null
     };
+
+    private static ColorSourceExport ToExport(ColorSourceSettings fill) => new()
+    {
+        Color = fill.Color,
+        Opacity = fill.Opacity,
+        Width = fill.Width,
+        Height = fill.Height
+    };
+
+    private static ColorSourceSettings FromExport(ColorSourceExport fill) => new ColorSourceSettings
+    {
+        Color = fill.Color,
+        Opacity = fill.Opacity,
+        Width = fill.Width,
+        Height = fill.Height
+    }.Normalized();
 
     private static SourceLayoutExport ToExport(SourceLayout layout) => new()
     {

@@ -21,6 +21,9 @@ internal abstract record SourceAddRequest(Guid SourceId, string RequestedName)
     public sealed record Media(Guid SourceId, string RequestedName, string FilePath, bool Loop)
         : SourceAddRequest(SourceId, RequestedName);
 
+    public sealed record ColorFill(Guid SourceId, string RequestedName, ColorSourceSettings Settings)
+        : SourceAddRequest(SourceId, RequestedName);
+
     public sealed record Network(Guid SourceId, string RequestedName, string Url)
         : SourceAddRequest(SourceId, RequestedName)
     {
@@ -123,6 +126,13 @@ internal interface ISourceRuntime
     SourceRuntimeResult AddSource(Guid sceneId, SourceAddRequest request);
     SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId);
     SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop);
+
+    /// <summary>
+    /// Gives a color source a new color, opacity or size, applied in place: the source keeps
+    /// its name, its layer and its transform. A refused update leaves it as it was.
+    /// </summary>
+    SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings);
+
     SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName);
 
     /// <summary>

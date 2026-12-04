@@ -691,6 +691,16 @@
 												</ToggleButton.Styles>
 												<TextBlock Text="⟳" FontSize="14"/>
 											</ToggleButton>
+											<!-- Color, opacity and size, color sources only -->
+											<Button Grid.Column="4"
+                                                    IsVisible="{Binding IsColorSource}"
+                                                    Content="✎"
+                                                    Click="OnEditColorSourceClick"
+                                                    ToolTip.Tip="Modifier la couleur"
+                                                    AutomationProperties.Name="Modifier la couleur"
+                                                    Background="Transparent" Foreground="{DynamicResource AppFg4}"
+                                                    BorderThickness="0" FontSize="13" Padding="4,2"
+                                                    Cursor="Hand"/>
 											<Button Grid.Column="5"
                                                     Content="✕"
                                                     Background="Transparent" Foreground="{DynamicResource AppFg5}"

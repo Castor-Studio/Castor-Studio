@@ -459,6 +459,53 @@ public sealed class LibObsSceneRuntimeTests
     }
 
     [Fact]
+    public async Task Native_runtime_paints_a_color_and_resizes_it_in_place()
+    {
+        var runtime = _runtime;
+        var sceneId = Guid.NewGuid();
+        try
+        {
+            Assert.True(runtime.IsAvailable, runtime.UnavailableMessage);
+            Assert.True(runtime.CreateScene(sceneId, "Color test").IsSuccess);
+
+            // A color has its size as soon as it exists: nothing to decode or load.
+            var colorId = Guid.NewGuid();
+            var added = runtime.AddSource(sceneId, new SourceAddRequest.ColorFill(colorId, "Fond",
+                new ColorSourceSettings { Color = "#1F2937", Width = 320, Height = 180 }));
+            Assert.True(added.IsSuccess, added.Message);
+            Assert.Equal((320, 180), SourceSize(colorId));
+
+            var resized = runtime.UpdateColorSource(sceneId, colorId,
+                new ColorSourceSettings { Color = "#00B140", Opacity = 40, Width = 800, Height = 200 });
+            Assert.True(resized.IsSuccess, resized.Message);
+            // libobs defers a video source's update to its next frame.
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+            {
+                while (SourceSize(colorId) != (800, 200) && !timeout.IsCancellationRequested)
+                    await Task.Delay(20);
+            }
+            Assert.Equal((800, 200), SourceSize(colorId));
+
+            var mediaId = Guid.NewGuid();
+            Assert.True(runtime.AddSource(sceneId, new SourceAddRequest.Media(mediaId, "Son", _mediaPath, false)).IsSuccess);
+            Assert.False(runtime.UpdateColorSource(sceneId, mediaId, ColorSourceSettings.Default).IsSuccess);
+            Assert.False(runtime.UpdateColorSource(sceneId, Guid.NewGuid(), ColorSourceSettings.Default).IsSuccess);
+
+            Assert.True(runtime.RemoveScene(sceneId).IsSuccess);
+        }
+        finally
+        {
+            RemoveScenes(sceneId);
+        }
+
+        (int Width, int Height) SourceSize(Guid sourceId)
+        {
+            var read = runtime.GetSceneComposition(sceneId).Composition.Sources.Single(source => source.SourceId == sourceId);
+            return (read.SourceWidth, read.SourceHeight);
+        }
+    }
+
+    [Fact]
     public void Native_runtime_writes_a_transform_and_keeps_it_whole_when_refused()
     {
         var mediaPath = _mediaPath;
