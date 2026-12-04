@@ -25,6 +25,10 @@ public sealed class CustomSourceHost : IDisposable
         // The text the engine holds now; null until it accepted one.
         public string? Shown { get; set; }
 
+        // Whether the engine shows the scene item now. A scene item starts visible: scenes are
+        // loaded with every source showing.
+        public bool Visible { get; set; } = true;
+
         // A refused text is not sent again on every tick: only once something asks for it.
         public bool Refused { get; set; }
     }
@@ -218,23 +222,37 @@ public sealed class CustomSourceHost : IDisposable
         if (!_runtime.IsAvailable) return;
 
         var viewModel = entry.ViewModel;
-        var text = viewModel.Format();
-        if (text == entry.Shown) return;
-
         var source = viewModel.Source;
-        var settings = (source.TextSettings ?? TextSourceSettings.Default) with { Text = text };
-        var result = _runtime.UpdateTextSource(entry.Scene.Id, source.Id, settings);
-        if (!result.IsSuccess)
+        var text = viewModel.Format();
+        if (text != entry.Shown)
         {
-            entry.Refused = true;
-            viewModel.Error = result.Message;
-            return;
+            var settings = (source.TextSettings ?? TextSourceSettings.Default) with { Text = text };
+            var result = _runtime.UpdateTextSource(entry.Scene.Id, source.Id, settings);
+            if (!Accepted(entry, result)) return;
+
+            entry.Shown = text;
+            source.LiveText = text;
         }
 
-        entry.Shown = text;
+        // After the text: a source coming on screen comes with its new text, never the old one.
+        var shown = viewModel.IsShown;
+        if (shown != entry.Visible)
+        {
+            if (!Accepted(entry, _runtime.SetSourceVisible(entry.Scene.Id, source.Id, shown))) return;
+            entry.Visible = shown;
+        }
+
         entry.Refused = false;
         viewModel.Error = "";
-        source.LiveText = text;
+    }
+
+    private static bool Accepted(Entry entry, SourceRuntimeResult result)
+    {
+        if (result.IsSuccess) return true;
+
+        entry.Refused = true;
+        entry.ViewModel.Error = result.Message;
+        return false;
     }
 
     // One clock for every source, at the pace of the one that needs it most; none at all while

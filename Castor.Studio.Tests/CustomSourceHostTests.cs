@@ -330,6 +330,15 @@ public sealed class CustomSourceHostTests
             return Refuse ? SourceRuntimeResult.Failure("refusé") : SourceRuntimeResult.Success();
         }
 
+        // What the engine was asked to show or hide, in order.
+        public List<(Guid SceneId, Guid SourceId, bool Visible)> Visibility { get; } = [];
+
+        public SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible)
+        {
+            Visibility.Add((sceneId, sourceId, visible));
+            return Refuse ? SourceRuntimeResult.Failure("refusé") : SourceRuntimeResult.Success();
+        }
+
         public Task<SourceCatalog> EnumerateSourcesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public SourceRuntimeResult AddSource(Guid sceneId, SourceAddRequest request) => throw new NotSupportedException();
         public SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId) => throw new NotSupportedException();
