@@ -331,7 +331,10 @@ public sealed class TickerSourceTests
 
         var settings = Settings("Alpha", "Bravo") with
         {
-            DurationSeconds = 5, Order = TickerOrder.Shuffled, Prefix = "INFO", Separator = " - "
+            DurationSeconds = 5,
+            Order = TickerOrder.Shuffled,
+            Prefix = "INFO",
+            Separator = " - "
         };
         Assert.Equal(settings, TickerSettings.FromJson(settings.ToJson()));
     }

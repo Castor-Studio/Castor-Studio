@@ -225,7 +225,11 @@ public sealed class SessionDurationSourceTests
         Assert.Equal(
             new SessionDurationSettings
             {
-                Session = FollowedSession.Recording, Format = TimerFormat.MinutesSeconds, Prefix = "REC ", Suffix = ".", IdleText = "Pause"
+                Session = FollowedSession.Recording,
+                Format = TimerFormat.MinutesSeconds,
+                Prefix = "REC ",
+                Suffix = ".",
+                IdleText = "Pause"
             },
             saved);
         Assert.Equal("Pause", studio.Duration(source).Format());

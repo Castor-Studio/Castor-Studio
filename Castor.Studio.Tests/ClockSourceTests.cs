@@ -162,8 +162,13 @@ public sealed class ClockSourceTests
 
         var settings = new ClockSettings
         {
-            TimeZoneId = "Tokyo Standard Time", Content = ClockContent.Date, Use24Hour = false,
-            ShowSeconds = false, DateStyle = ClockDateStyle.Short, Prefix = "<", Suffix = ">"
+            TimeZoneId = "Tokyo Standard Time",
+            Content = ClockContent.Date,
+            Use24Hour = false,
+            ShowSeconds = false,
+            DateStyle = ClockDateStyle.Short,
+            Prefix = "<",
+            Suffix = ">"
         };
         Assert.Equal(settings, ClockSettings.FromJson(settings.ToJson()));
     }

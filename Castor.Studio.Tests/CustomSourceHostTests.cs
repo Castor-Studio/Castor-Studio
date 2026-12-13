@@ -266,13 +266,13 @@ public sealed class CustomSourceHostTests
 
     internal static SourceDefinition CounterDefinition(
         string prefix = "", TextSourceSettings? style = null, string type = CounterSource.Key) => new()
-    {
-        Name = "Compteur",
-        Kind = SourceKind.Custom,
-        Origin = SourceOrigin.Custom,
-        Text = style ?? TextSourceSettings.Default,
-        Custom = new CustomSourceDefinition { Type = type, Settings = new JsonObject { ["prefix"] = prefix } }
-    };
+        {
+            Name = "Compteur",
+            Kind = SourceKind.Custom,
+            Origin = SourceOrigin.Custom,
+            Text = style ?? TextSourceSettings.Default,
+            Custom = new CustomSourceDefinition { Type = type, Settings = new JsonObject { ["prefix"] = prefix } }
+        };
 
     internal static (StudioWorkspaceViewModel Workspace, SceneItemViewModel Scene) Workspace(params SourceDefinition[] sources)
     {

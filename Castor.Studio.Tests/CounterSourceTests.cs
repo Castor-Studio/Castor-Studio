@@ -243,7 +243,13 @@ public sealed class CounterSourceTests
 
         var settings = new CounterSettings
         {
-            Template = "{value}/{goal}", StartValue = -3, Step = 2, Goal = 8, EndText = "!", Minimum = -10, Maximum = 10
+            Template = "{value}/{goal}",
+            StartValue = -3,
+            Step = 2,
+            Goal = 8,
+            EndText = "!",
+            Minimum = -10,
+            Maximum = 10
         };
         Assert.Equal(settings, CounterSettings.FromJson(settings.ToJson()));
     }

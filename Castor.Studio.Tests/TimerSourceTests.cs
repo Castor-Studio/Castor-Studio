@@ -175,7 +175,9 @@ public sealed class TimerSourceTests
         var clock = new ManualClock();
         var timer = Timer(clock, new TimerSettings
         {
-            Duration = TimeSpan.FromSeconds(5), Prefix = "Reprise dans ", EndText = "C'est reparti !"
+            Duration = TimeSpan.FromSeconds(5),
+            Prefix = "Reprise dans ",
+            EndText = "C'est reparti !"
         });
         // Before it starts, a countdown shows its duration, not its end.
         Assert.Equal("Reprise dans 00:05", timer.Format());
@@ -341,8 +343,11 @@ public sealed class TimerSourceTests
 
         var settings = new TimerSettings
         {
-            Mode = TimerMode.CountdownToDate, Target = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
-            Prefix = "J-", EndText = "Bonne année", RunPastZero = true
+            Mode = TimerMode.CountdownToDate,
+            Target = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            Prefix = "J-",
+            EndText = "Bonne année",
+            RunPastZero = true
         };
         Assert.Equal(settings, TimerSettings.FromJson(settings.ToJson()));
     }
