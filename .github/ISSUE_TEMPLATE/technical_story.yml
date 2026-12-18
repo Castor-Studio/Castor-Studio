@@ -4,6 +4,8 @@ title: "feat(scope): [short description]"
 labels:
   - type:technical
 
+projects: ["Castor-Studio/8"]
+
 body:
   - type: markdown
     attributes:

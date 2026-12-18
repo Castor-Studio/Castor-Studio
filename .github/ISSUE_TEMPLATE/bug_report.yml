@@ -4,6 +4,8 @@ title: "bug(scope): [short description]"
 labels:
   - type:bug
 
+projects: ["Castor-Studio/8"]
+
 body:
   - type: markdown
     attributes:
