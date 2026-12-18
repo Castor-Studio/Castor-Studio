@@ -1,0 +1,181 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.LowerThirdSourceView"
+             x:DataType="vm:LowerThirdSourceViewModel">
+
+	<!-- The controls of a lower third, under the text it shows (CustomSourcePaneView): show or
+	     hide, then the presets, each shown in one click. Buttons used during a live are at least
+	     32 px square (M7). -->
+	<UserControl.Styles>
+		<Style Selector="Button.lower">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.lower.main">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Button.icon">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="Width" Value="32"/>
+			<Setter Property="Height" Value="32"/>
+			<Setter Property="Padding" Value="0"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.icon:disabled">
+			<Setter Property="Opacity" Value="0.35"/>
+		</Style>
+		<!-- The theme fills a disabled button; an icon button stays bare, only faded. -->
+		<Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="Transparent"/>
+		</Style>
+		<Style Selector="Border.preset">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="6,4"/>
+		</Style>
+		<!-- Selected: outlined. On screen: filled with the accent's border, thicker. -->
+		<Style Selector="Border.preset.selected">
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+		</Style>
+		<Style Selector="Border.preset.onScreen">
+			<Setter Property="BorderThickness" Value="2"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<!-- Dynamic: the brush belongs to the light and dark themes, which a style cannot reach
+		     statically while it loads. -->
+		<Style Selector="TextBlock.label.failed">
+			<Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<!-- Show, hide, and who comes next. -->
+		<UniformGrid Rows="1">
+			<Button Classes="lower" Margin="0,0,3,0" Content="◀  Précédent"
+			        Command="{Binding PreviousCommand}" IsEnabled="{Binding CanMove}"/>
+			<Button Classes="lower main" Margin="3,0,3,0" Content="{Binding ShowLabel}"
+			        Command="{Binding ToggleShowCommand}" IsEnabled="{Binding CanShow}"/>
+			<Button Classes="lower" Margin="3,0,0,0" Content="Suivant  ▶"
+			        Command="{Binding NextCommand}" IsEnabled="{Binding CanMove}"/>
+		</UniformGrid>
+		<TextBlock Text="{Binding Status}" Classes="label" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+
+		<!-- Shown even with the settings closed: the stream keeps the last template that worked. -->
+		<TextBlock Text="{Binding TemplateError}" IsVisible="{Binding HasTemplateError}"
+		           Foreground="{StaticResource StatusErrorBrush}" FontSize="11" TextWrapping="Wrap"/>
+
+		<!-- Adding someone: Entrée or the button. -->
+		<Grid ColumnDefinitions="*, 6, *, 6, Auto">
+			<TextBox Grid.Column="0" Classes="field" Text="{Binding NewName}" PlaceholderText="Nom"
+			         AutomationProperties.Name="Nom du nouvel intervenant">
+				<TextBox.KeyBindings>
+					<KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/>
+				</TextBox.KeyBindings>
+			</TextBox>
+			<TextBox Grid.Column="2" Classes="field" Text="{Binding NewRole}" PlaceholderText="Fonction"
+			         AutomationProperties.Name="Fonction du nouvel intervenant">
+				<TextBox.KeyBindings>
+					<KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/>
+				</TextBox.KeyBindings>
+			</TextBox>
+			<Button Grid.Column="4" Classes="lower main" Content="Ajouter" Command="{Binding AddCommand}"
+			        IsEnabled="{Binding CanAdd}"/>
+		</Grid>
+
+		<ItemsControl ItemsSource="{Binding Presets}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<StackPanel Spacing="4"/>
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="vm:LowerThirdPresetViewModel">
+					<Border Classes="preset" Classes.selected="{Binding IsSelected}" Classes.onScreen="{Binding IsOnScreen}">
+						<Grid ColumnDefinitions="Auto, *, Auto, Auto, Auto" RowDefinitions="Auto, 4, Auto">
+							<Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" Classes="icon" Content="▶" Margin="0,0,4,0"
+							        Command="{Binding ShowNowCommand}"
+							        ToolTip.Tip="Afficher maintenant" AutomationProperties.Name="Afficher maintenant"/>
+							<TextBox Grid.Row="0" Grid.Column="1" Classes="field" Text="{Binding Name}" PlaceholderText="Nom"
+							         AutomationProperties.Name="Nom"/>
+							<TextBox Grid.Row="2" Grid.Column="1" Classes="field" Text="{Binding Role}" PlaceholderText="Fonction"
+							         AutomationProperties.Name="Fonction"/>
+							<Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="2" Classes="icon" Content="▲" Margin="4,0,0,0"
+							        Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+							        ToolTip.Tip="Monter" AutomationProperties.Name="Monter"/>
+							<Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="3" Classes="icon" Content="▼"
+							        Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+							        ToolTip.Tip="Descendre" AutomationProperties.Name="Descendre"/>
+							<Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="4" Classes="icon" Content="✕"
+							        Command="{Binding RemoveCommand}"
+							        ToolTip.Tip="Supprimer" AutomationProperties.Name="Supprimer l'intervenant"/>
+						</Grid>
+					</Border>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+
+		<!-- Preparing an event ahead: a spreadsheet, one person per row. -->
+		<Grid ColumnDefinitions="*, 6, *">
+			<Button Grid.Column="0" Classes="lower" Content="Importer un CSV…" Click="OnImportClick"
+			        ToolTip.Tip="Remplace la liste par celle du fichier : une ligne par personne, nom puis fonction"/>
+			<Button Grid.Column="2" Classes="lower" Content="Exporter en CSV…" Click="OnExportClick"/>
+		</Grid>
+		<TextBlock Text="{Binding CsvMessage}" Classes="label" TextWrapping="Wrap"
+		           IsVisible="{Binding CsvMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+		           Classes.failed="{Binding CsvFailed}"/>
+
+		<Expander Header="Réglages" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="8">
+				<StackPanel Spacing="2">
+					<TextBlock Text="Modèle" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding Template}" AcceptsReturn="True" TextWrapping="Wrap"
+					         AutomationProperties.Name="Modèle d'affichage"/>
+					<TextBlock Classes="label" TextWrapping="Wrap" Text="{}{name} : le nom · {role} : la fonction"/>
+				</StackPanel>
+
+				<Grid ColumnDefinitions="*, Auto">
+					<CheckBox Grid.Column="0" Content="Masquer automatiquement après (s)" IsChecked="{Binding HasAutoHide}" FontSize="12"/>
+					<NumericUpDown Grid.Column="1" Width="110" Value="{Binding AutoHideSeconds}" IsVisible="{Binding HasAutoHide}"
+					               FontSize="12" FormatString="0" Increment="1" Minimum="1" Maximum="600"
+					               AutomationProperties.Name="Délai avant de masquer, en secondes"/>
+				</Grid>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>

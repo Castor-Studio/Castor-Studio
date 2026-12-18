@@ -142,6 +142,12 @@ internal interface ISourceRuntime
     SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName);
 
     /// <summary>
+    /// Shows or hides a source in its scene, through the scene item's visibility: the source keeps
+    /// its content, its layer and its transform while hidden.
+    /// </summary>
+    SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible);
+
+    /// <summary>
     /// Gives a text source new content and style, applied in place: the source keeps its name,
     /// its layer and its transform. A refused update leaves it as it was.
     /// </summary>

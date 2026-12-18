@@ -336,6 +336,7 @@ public sealed class AddSourceDialogViewModelTests
         public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible) => throw new NotSupportedException();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName) =>
             SourceRuntimeResult.Success(requestedName);
         public SourceOrderResult GetSourceOrder(Guid sceneId) => SourceOrderResult.Success([]);
