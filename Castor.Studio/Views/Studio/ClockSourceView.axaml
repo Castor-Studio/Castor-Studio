@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.ClockSourceView"
+             x:DataType="vm:ClockSourceViewModel">
+
+	<!-- The settings of a clock, under the text it shows (CustomSourcePaneView), which previews
+	     every change at once. Radio buttons carry no GroupName: two clocks' docks open at once
+	     would otherwise share one group. -->
+	<UserControl.Styles>
+		<Style Selector="RadioButton.segment">
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="FontSize" Value="12"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<Border Classes="segmented" HorizontalAlignment="Stretch">
+			<UniformGrid Rows="1">
+				<RadioButton Classes="segment" Content="Heure" IsChecked="{Binding ShowsTime}"/>
+				<RadioButton Classes="segment" Content="Date" IsChecked="{Binding ShowsDate}"/>
+				<RadioButton Classes="segment" Content="Les deux" IsChecked="{Binding ShowsDateAndTime}"/>
+			</UniformGrid>
+		</Border>
+
+		<StackPanel Spacing="4">
+			<TextBlock Text="Fuseau horaire" Classes="label"/>
+			<ComboBox ItemsSource="{Binding Zones}" SelectedItem="{Binding SelectedZone}"
+			          HorizontalAlignment="Stretch" FontSize="12" MaxDropDownHeight="320"
+			          AutomationProperties.Name="Fuseau horaire">
+				<ComboBox.ItemTemplate>
+					<DataTemplate x:DataType="vm:ClockZoneOption">
+						<TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+			</ComboBox>
+			<TextBlock Text="{Binding ZoneError}" IsVisible="{Binding HasZoneError}"
+			           Foreground="{StaticResource StatusErrorBrush}" FontSize="11" TextWrapping="Wrap"/>
+		</StackPanel>
+
+		<StackPanel Spacing="4" IsVisible="{Binding HasTime}">
+			<TextBlock Text="Heure" Classes="label"/>
+			<Grid ColumnDefinitions="Auto, 10, *">
+				<Border Grid.Column="0" Classes="segmented">
+					<StackPanel Orientation="Horizontal">
+						<RadioButton Classes="segment" Content="24 h" IsChecked="{Binding Use24Hour}"/>
+						<RadioButton Classes="segment" Content="12 h" IsChecked="{Binding Use12Hour}"/>
+					</StackPanel>
+				</Border>
+				<CheckBox Grid.Column="2" Content="Secondes" IsChecked="{Binding ShowSeconds}" FontSize="12"/>
+			</Grid>
+		</StackPanel>
+
+		<StackPanel Spacing="4" IsVisible="{Binding HasDate}">
+			<TextBlock Text="Date" Classes="label"/>
+			<Border Classes="segmented" HorizontalAlignment="Left">
+				<StackPanel Orientation="Horizontal">
+					<RadioButton Classes="segment" Content="04/12/2026" IsChecked="{Binding ShortDate}"
+					             ToolTip.Tip="Date courte"/>
+					<RadioButton Classes="segment" Content="vendredi 4 décembre" IsChecked="{Binding LongDate}"
+					             ToolTip.Tip="Date longue, avec le jour et le mois en toutes lettres"/>
+				</StackPanel>
+			</Border>
+		</StackPanel>
+
+		<Grid ColumnDefinitions="*, 6, *">
+			<StackPanel Grid.Column="0" Spacing="2">
+				<TextBlock Text="Avant" Classes="label"/>
+				<TextBox Classes="field" Text="{Binding Prefix}" PlaceholderText="Paris : "/>
+			</StackPanel>
+			<StackPanel Grid.Column="2" Spacing="2">
+				<TextBlock Text="Après" Classes="label"/>
+				<TextBox Classes="field" Text="{Binding Suffix}"/>
+			</StackPanel>
+		</Grid>
+	</StackPanel>
+</UserControl>
