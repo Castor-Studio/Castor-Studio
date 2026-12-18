@@ -136,7 +136,7 @@ public sealed partial class StudioDockFactory
 
     // A close button or menu on a custom source's panel hides it; the four Studio panels cannot be
     // closed at all.
-    public override void CloseDockable(IDockable dockable)
+    public override void CloseDockable(IDockable? dockable)
     {
         if (dockable is CustomSourceTool panel && MainRootOf(panel) is { } main)
         {

@@ -86,13 +86,22 @@ public sealed class CustomSourceHost : IDisposable
         if (_entries.TryGetValue(source, out var entry)) PanelRequested?.Invoke(this, entry.ViewModel);
     }
 
-    /// <summary>Computes the text of every source that changes on its own, and sends what changed.</summary>
+    /// <summary>
+    /// Lets every source settle, computes its text again and sends what changed. Every source,
+    /// not only those that asked for ticks: one that just stopped changing on its own (a countdown
+    /// to a date that passed) still has its last text to show.
+    /// </summary>
     public void Tick()
     {
         foreach (var entry in _entries.Values.ToList())
         {
-            if (entry.ViewModel.RefreshInterval != null && !entry.Refused) Show(entry);
+            // Settling may already have sent the text, or taken the source away.
+            entry.ViewModel.Advance();
+            if (_entries.ContainsKey(entry.ViewModel.Source) && !entry.Refused) Show(entry);
         }
+
+        // Ticks stop once nothing changes on its own anymore.
+        Reschedule();
     }
 
     /// <summary>Writes the live state of every source, for the next launch.</summary>
@@ -108,14 +117,14 @@ public sealed class CustomSourceHost : IDisposable
     // follow each kind of change, the set of custom sources is read again and compared.
     private void Synchronize()
     {
-        var scenes = _workspace.Scenes.ToHashSet(ReferenceEqualityComparer.Instance);
+        var scenes = new HashSet<SceneItemViewModel>(_workspace.Scenes, ReferenceEqualityComparer.Instance);
         foreach (var gone in _observedScenes.Where(scene => !scenes.Contains(scene)).ToList())
         {
             gone.Sources.CollectionChanged -= OnCollectionChanged;
             _observedScenes.Remove(gone);
         }
 
-        foreach (SceneItemViewModel scene in scenes)
+        foreach (var scene in scenes)
         {
             if (_observedScenes.Add(scene)) scene.Sources.CollectionChanged += OnCollectionChanged;
         }
