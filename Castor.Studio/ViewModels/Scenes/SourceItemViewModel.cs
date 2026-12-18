@@ -29,10 +29,27 @@ public partial class SourceItemViewModel : ViewModelBase
     // What a text source shows, as last accepted by the engine. Null for other kinds.
     [ObservableProperty]
     private TextSourceSettings? _textSettings;
+    // Images only.
+    [ObservableProperty]
+    private bool _unloadWhenHidden;
+
+    // An image whose file could not be found when the scene was loaded. The source stays in the
+    // scene and shows nothing until it is pointed at a file again.
+    [ObservableProperty]
+    private bool _isFileMissing;
+
+    // An image keeps its source when its file is replaced: where it reads from can change.
+    [ObservableProperty]
+    private string _originLabel;
+
+    [ObservableProperty]
+    private string _originPath;
+
+    // What a color source paints, as last accepted by the engine. Null for other kinds.
+    [ObservableProperty]
+    private ColorSourceSettings? _colorFillSettings;
 
     public SourceOrigin Origin { get; }
-    public string OriginLabel { get; }
-    public string OriginPath { get; }
     public VideoCaptureKind? VideoCaptureKind { get; }
     public AudioCaptureKind? AudioCaptureKind { get; }
 
@@ -54,6 +71,8 @@ public partial class SourceItemViewModel : ViewModelBase
         },
         SourceKind.Media => "Média",
         SourceKind.Text => "Texte",
+        SourceKind.Image => "Image",
+        SourceKind.Color => "Couleur",
         _ => "Source"
     };
 
@@ -72,11 +91,18 @@ public partial class SourceItemViewModel : ViewModelBase
             ? SourceIcons.Mic
             : SourceIcons.Volume,
         SourceKind.Text => SourceIcons.Text,
+        SourceKind.Image => SourceIcons.Photo,
+        SourceKind.Color => SourceIcons.Palette,
         _ => SourceIcons.Movie
     };
 
     public bool IsFileSource => Origin == SourceOrigin.File;
     public bool IsTextSource => Kind == SourceKind.Text;
+    public bool IsImageSource => Kind == SourceKind.Image;
+
+    // A still image has nothing to play again: only media files loop.
+    public bool IsLoopable => IsFileSource && Kind == SourceKind.Media;
+    public bool IsColorSource => Kind == SourceKind.Color;
 
     public SourceItemViewModel(SourceDefinition source)
     {
@@ -86,11 +112,13 @@ public partial class SourceItemViewModel : ViewModelBase
         _color = source.Color;
         _loop = source.Loop;
         Origin = source.Origin;
-        OriginLabel = source.OriginLabel;
-        OriginPath = source.OriginPath;
+        _originLabel = source.OriginLabel;
+        _originPath = source.OriginPath;
         VideoCaptureKind = source.VideoCaptureKind;
         AudioCaptureKind = source.AudioCaptureKind;
         _textSettings = source.Text;
+        _unloadWhenHidden = source.UnloadWhenHidden;
+        _colorFillSettings = source.ColorFill;
     }
 
     public SourceDefinition ToDefinition() => new()
@@ -105,7 +133,9 @@ public partial class SourceItemViewModel : ViewModelBase
         OriginPath = OriginPath,
         VideoCaptureKind = VideoCaptureKind,
         AudioCaptureKind = AudioCaptureKind,
-        Text = TextSettings
+        Text = TextSettings,
+        UnloadWhenHidden = UnloadWhenHidden,
+        ColorFill = ColorFillSettings
     };
 
     internal void RefreshLoopState() => OnPropertyChanged(nameof(Loop));
@@ -115,5 +145,8 @@ public partial class SourceItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(IconPath));
         OnPropertyChanged(nameof(IsTextSource));
+        OnPropertyChanged(nameof(IsImageSource));
+        OnPropertyChanged(nameof(IsLoopable));
+        OnPropertyChanged(nameof(IsColorSource));
     }
 }
