@@ -33,6 +33,10 @@ public partial class StudioWorkspaceViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isStreaming;
 
+    // The live's clock, as the stream controls show it. StudioViewModel owns it and starts or
+    // resets it with the live; it is published here for what shows the same time elsewhere.
+    internal RecordingClock? LiveClock { get; set; }
+
     public SceneItemViewModel CreateScene(string name)
     {
         var scene = new SceneItemViewModel(new SceneDefinition { Name = name.Trim() });

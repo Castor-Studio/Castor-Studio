@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.QuickMessageSourceView"
+             x:DataType="vm:QuickMessageSourceViewModel">
+
+	<!-- The controls of a quick message source, under the text it holds (CustomSourcePaneView):
+	     a message typed for the occasion, then the prepared ones, each shown or hidden in one
+	     click. Buttons used during a live are at least 32 px square (M7). -->
+	<UserControl.Styles>
+		<Style Selector="Button.quick">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.quick.main">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Button.icon">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="Width" Value="32"/>
+			<Setter Property="Height" Value="32"/>
+			<Setter Property="Padding" Value="0"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.icon:disabled">
+			<Setter Property="Opacity" Value="0.35"/>
+		</Style>
+		<!-- The theme fills a disabled button; an icon button stays bare, only faded. -->
+		<Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="Transparent"/>
+		</Style>
+		<!-- The toggle of a message: the accent's fill, so it reads as the button to hit. -->
+		<Style Selector="Button.toggle">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+		</Style>
+		<Style Selector="Border.message">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="6,4"/>
+		</Style>
+		<Style Selector="Border.message.onScreen">
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderThickness" Value="2"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<!-- What is on screen, and the way out. -->
+		<Grid ColumnDefinitions="*, 6, Auto">
+			<TextBlock Grid.Column="0" Text="{Binding Status}" Classes="label" TextWrapping="Wrap"/>
+			<Button Grid.Column="2" Classes="quick main" Content="Masquer" Command="{Binding HideCommand}"
+			        IsEnabled="{Binding IsOnScreen}"/>
+		</Grid>
+
+		<!-- A message for the occasion: Entrée or the button. -->
+		<Grid ColumnDefinitions="*, 6, Auto">
+			<TextBox Grid.Column="0" Classes="field" Text="{Binding FreeText}" PlaceholderText="Message à afficher tout de suite"
+			         AutomationProperties.Name="Message à afficher tout de suite">
+				<TextBox.KeyBindings>
+					<KeyBinding Gesture="Enter" Command="{Binding ShowFreeTextCommand}"/>
+				</TextBox.KeyBindings>
+			</TextBox>
+			<Button Grid.Column="2" Classes="quick" Content="Afficher" Command="{Binding ShowFreeTextCommand}"
+			        IsEnabled="{Binding CanShowFreeText}"/>
+		</Grid>
+
+		<TextBlock Text="Messages préparés" Classes="label" Margin="0,4,0,0"/>
+		<ItemsControl ItemsSource="{Binding Messages}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<StackPanel Spacing="4"/>
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="vm:QuickMessageViewModel">
+					<Border Classes="message" Classes.onScreen="{Binding IsOnScreen}">
+						<Grid ColumnDefinitions="Auto, *, Auto, Auto, Auto, Auto">
+							<Button Grid.Column="0" Classes="icon toggle" Content="{Binding ToggleLabel}" Margin="0,0,6,0"
+							        Command="{Binding ToggleCommand}" IsEnabled="{Binding CanShow}"
+							        ToolTip.Tip="{Binding ToggleTip}" AutomationProperties.Name="{Binding ToggleTip}"/>
+							<TextBox Grid.Column="1" Classes="field" Text="{Binding Text}" TextWrapping="Wrap"
+							         AutomationProperties.Name="Texte du message"/>
+							<!-- No spinner: typed, or the mouse wheel; the room goes to the placeholder. -->
+							<NumericUpDown Grid.Column="2" Width="64" Margin="4,0,0,0" Value="{Binding AutoHideSeconds}"
+							               ShowButtonSpinner="False" FontSize="12" FormatString="0" Increment="1"
+							               Minimum="1" Maximum="3600" PlaceholderText="∞ s"
+							               ToolTip.Tip="Masqué après ce nombre de secondes ; vide : reste jusqu'à Masquer"
+							               AutomationProperties.Name="Masquer après, en secondes"/>
+							<Button Grid.Column="3" Classes="icon" Content="▲" Margin="4,0,0,0"
+							        Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+							        ToolTip.Tip="Monter" AutomationProperties.Name="Monter"/>
+							<Button Grid.Column="4" Classes="icon" Content="▼"
+							        Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+							        ToolTip.Tip="Descendre" AutomationProperties.Name="Descendre"/>
+							<Button Grid.Column="5" Classes="icon" Content="✕"
+							        Command="{Binding RemoveCommand}"
+							        ToolTip.Tip="Supprimer" AutomationProperties.Name="Supprimer le message"/>
+						</Grid>
+					</Border>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+
+		<!-- Preparing a message: Entrée or the button. -->
+		<Grid ColumnDefinitions="*, 6, Auto">
+			<TextBox Grid.Column="0" Classes="field" Text="{Binding NewMessage}" PlaceholderText="Nouveau message préparé"
+			         AutomationProperties.Name="Nouveau message préparé">
+				<TextBox.KeyBindings>
+					<KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/>
+				</TextBox.KeyBindings>
+			</TextBox>
+			<Button Grid.Column="2" Classes="quick" Content="Ajouter" Command="{Binding AddCommand}"
+			        IsEnabled="{Binding CanAdd}"/>
+		</Grid>
+
+		<Expander Header="Réglages" HorizontalAlignment="Stretch" Padding="8">
+			<Grid ColumnDefinitions="*, Auto">
+				<CheckBox Grid.Column="0" Content="Masquer un message tapé après (s)" IsChecked="{Binding HasFreeTextAutoHide}" FontSize="12"/>
+				<NumericUpDown Grid.Column="1" Width="110" Value="{Binding FreeTextAutoHideSeconds}" IsVisible="{Binding HasFreeTextAutoHide}"
+				               FontSize="12" FormatString="0" Increment="1" Minimum="1" Maximum="3600"
+				               AutomationProperties.Name="Délai avant de masquer un message tapé, en secondes"/>
+			</Grid>
+		</Expander>
+	</StackPanel>
+</UserControl>

@@ -34,16 +34,20 @@ internal sealed class RecordingClock(TimeProvider timeProvider)
         _pausedTotal = TimeSpan.Zero;
     }
 
-    public string Text
+    // Zero until started. Read by the session duration custom source, so it shows the very
+    // time the stream controls show.
+    public TimeSpan Elapsed
     {
         get
         {
-            if (_startedAt is not { } startedAt) return Format(TimeSpan.Zero);
+            if (_startedAt is not { } startedAt) return TimeSpan.Zero;
             var now = timeProvider.GetUtcNow();
             var paused = _pausedTotal + (_pausedSince is { } pausedSince ? now - pausedSince : TimeSpan.Zero);
-            return Format(now - startedAt - paused);
+            return now - startedAt - paused;
         }
     }
+
+    public string Text => Format(Elapsed);
 
     private static string Format(TimeSpan elapsed) =>
         $"{(int)elapsed.TotalHours:D2}:{elapsed.Minutes:D2}:{elapsed.Seconds:D2}";
