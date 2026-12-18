@@ -36,7 +36,28 @@ public sealed partial class StudioDockFactory(object? paneContext, Func<IHostWin
         // The docks float too: with a single pane inside, the chrome bar - not the hidden tab
         // strip - is the drag handle, and dragging it detaches the dock rather than the pane.
         // The preview is a tool like the others, so it gets the same bar (title, menu, pin).
-        var previewDock = CreatePreviewDock(preview, proportion: 0.82);
+        var previewDock = CreatePreviewDock(preview, proportion: 0.76);
+
+        // Where the panels of custom sources go, beside the preview. It only describes their home:
+        // empty, it is taken out of the layout (CollapseEmptyCustomSourcesDock) and comes back
+        // with the first panel sent there.
+        var customSourcesDock = new ToolDock
+        {
+            Id = StudioDockIds.CustomSourcesDock,
+            Title = "Sources personnalisées",
+            VisibleDockables = CreateList<IDockable>(),
+            CanClose = false,
+            CanFloat = true,
+            Proportion = 0.24,
+        };
+
+        var previewRow = new ProportionalDock
+        {
+            Id = StudioDockIds.PreviewRow,
+            Orientation = Orientation.Horizontal,
+            Proportion = 0.82,
+            VisibleDockables = CreateList<IDockable>(previewDock, new ProportionalDockSplitter(), customSourcesDock),
+        };
 
         var sceneSelectorDock = new ToolDock
         {
@@ -91,7 +112,7 @@ public sealed partial class StudioDockFactory(object? paneContext, Func<IHostWin
         {
             Id = StudioDockIds.StudioColumn,
             Orientation = Orientation.Vertical,
-            VisibleDockables = CreateList<IDockable>(previewDock, new ProportionalDockSplitter(), bottomBar),
+            VisibleDockables = CreateList<IDockable>(previewRow, new ProportionalDockSplitter(), bottomBar),
         };
 
         var root = CreateRootDock();

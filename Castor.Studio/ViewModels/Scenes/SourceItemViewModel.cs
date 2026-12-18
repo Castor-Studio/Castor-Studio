@@ -1,4 +1,5 @@
 using CastorApplication.Models.Studio;
+using CastorApplication.ViewModels.CustomSources;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CastorApplication.ViewModels.Scenes;
@@ -49,6 +50,16 @@ public partial class SourceItemViewModel : ViewModelBase
     [ObservableProperty]
     private ColorSourceSettings? _colorFillSettings;
 
+    // What a custom source is and how it is set up. Null for other kinds.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Type), nameof(IconPath))]
+    private CustomSourceDefinition? _customSource;
+
+    // The text a custom source shows now, as computed by Castor. Never saved: it is computed
+    // again, and the saved style keeps its own placeholder text.
+    [ObservableProperty]
+    private string? _liveText;
+
     public SourceOrigin Origin { get; }
     public VideoCaptureKind? VideoCaptureKind { get; }
     public AudioCaptureKind? AudioCaptureKind { get; }
@@ -73,6 +84,7 @@ public partial class SourceItemViewModel : ViewModelBase
         SourceKind.Text => "Texte",
         SourceKind.Image => "Image",
         SourceKind.Color => "Couleur",
+        SourceKind.Custom => CustomSourceCatalog.Builtin.Find(CustomSource?.Type)?.Label ?? "Personnalisée",
         _ => "Source"
     };
 
@@ -93,6 +105,7 @@ public partial class SourceItemViewModel : ViewModelBase
         SourceKind.Text => SourceIcons.Text,
         SourceKind.Image => SourceIcons.Photo,
         SourceKind.Color => SourceIcons.Palette,
+        SourceKind.Custom => CustomSourceCatalog.Builtin.Find(CustomSource?.Type)?.IconPath ?? SourceIcons.Text,
         _ => SourceIcons.Movie
     };
 
@@ -103,6 +116,13 @@ public partial class SourceItemViewModel : ViewModelBase
     // A still image has nothing to play again: only media files loop.
     public bool IsLoopable => IsFileSource && Kind == SourceKind.Media;
     public bool IsColorSource => Kind == SourceKind.Color;
+    public bool IsCustomSource => Kind == SourceKind.Custom;
+
+    // Drawn as a text, so styled like one: a plain text, or a custom source.
+    public bool HasTextStyle => Kind is SourceKind.Text or SourceKind.Custom;
+
+    // A custom source's text is computed: only its look is edited.
+    public string TextEditLabel => IsCustomSource ? "Modifier le style" : "Modifier le texte";
 
     public SourceItemViewModel(SourceDefinition source)
     {
@@ -119,6 +139,7 @@ public partial class SourceItemViewModel : ViewModelBase
         _textSettings = source.Text;
         _unloadWhenHidden = source.UnloadWhenHidden;
         _colorFillSettings = source.ColorFill;
+        _customSource = source.Custom?.Clone();
     }
 
     public SourceDefinition ToDefinition() => new()
@@ -135,7 +156,8 @@ public partial class SourceItemViewModel : ViewModelBase
         AudioCaptureKind = AudioCaptureKind,
         Text = TextSettings,
         UnloadWhenHidden = UnloadWhenHidden,
-        ColorFill = ColorFillSettings
+        ColorFill = ColorFillSettings,
+        Custom = CustomSource?.Clone()
     };
 
     internal void RefreshLoopState() => OnPropertyChanged(nameof(Loop));
@@ -148,5 +170,8 @@ public partial class SourceItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsImageSource));
         OnPropertyChanged(nameof(IsLoopable));
         OnPropertyChanged(nameof(IsColorSource));
+        OnPropertyChanged(nameof(IsCustomSource));
+        OnPropertyChanged(nameof(HasTextStyle));
+        OnPropertyChanged(nameof(TextEditLabel));
     }
 }

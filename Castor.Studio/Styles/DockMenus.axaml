@@ -7,7 +7,7 @@
 
          What they lose is everything a fixed four-panel workspace cannot act on, and two ways to
          make a panel seem to vanish: "Dock as Tabbed Document" buries a panel in a tab strip, and auto-hide collapses it into a strip on a window edge.
-         Panels cannot be closed either, so no menu offers to.
+         The Studio panels cannot be closed either: only a custom source's panel offers to.
 
          Bindings are resolved at runtime: "Rattacher" hangs off a command declared by
          StudioDockFactory, which the Factory property only exposes as IFactory. -->
@@ -29,6 +29,12 @@
                   Command="{Binding Owner.Factory.TogglePreviewFullscreenCommand}"
                   CommandParameter="{Binding}"
                   IsVisible="{Binding $self.IsEffectivelyEnabled}"/>
+        <!-- Only a custom source's panel can be closed; it stays reachable from the source list
+             and the "Afficher un panneau" menu. -->
+        <MenuItem Header="{DynamicResource ToolChromeControlCloseString}"
+                  Command="{Binding Owner.Factory.CloseDockable}"
+                  CommandParameter="{Binding ActiveDockable}"
+                  IsVisible="{Binding ActiveDockable.CanClose, FallbackValue=False}"/>
     </MenuFlyout>
 
 </ResourceDictionary>
