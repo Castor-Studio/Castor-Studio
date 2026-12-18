@@ -33,7 +33,7 @@ public sealed class RoundsSourceTests
         Assert.Equal(3m, rounds.Current);
         Assert.Equal("Manche 3 / 3", rounds.Format());
         Assert.False(rounds.CanNext);
-        Assert.False(rounds.IsFinished);
+        Assert.Equal("Manche 3 sur 3", rounds.Status);
 
         rounds.PreviousCommand.Execute(null);
         Assert.Equal(2m, rounds.Current);
@@ -78,7 +78,7 @@ public sealed class RoundsSourceTests
         Assert.Equal("Fin  ▶", rounds.NextLabel);
 
         rounds.NextCommand.Execute(null);
-        Assert.True(rounds.IsFinished);
+        Assert.Equal("Terminé : le texte de fin est affiché.", rounds.Status);
         Assert.Equal("Fin du match", rounds.Format());
         Assert.False(rounds.CanNext);
         Assert.Equal("Suivant  ▶", rounds.NextLabel);
@@ -87,7 +87,7 @@ public sealed class RoundsSourceTests
         Assert.Equal("Fin du match", rounds.Format());
 
         rounds.PreviousCommand.Execute(null);
-        Assert.False(rounds.IsFinished);
+        Assert.Equal("Manche 2 sur 2", rounds.Status);
         Assert.Equal("Manche 2 / 2", rounds.Format());
     }
 
@@ -96,11 +96,11 @@ public sealed class RoundsSourceTests
     {
         var rounds = Rounds(new RoundsSettings { Total = 1, EndText = "Terminé" });
         rounds.NextCommand.Execute(null);
-        Assert.True(rounds.IsFinished);
+        Assert.Equal("Terminé", rounds.Format());
 
         rounds.EndText = "";
 
-        Assert.False(rounds.IsFinished);
+        Assert.Equal("Manche 1 sur 1", rounds.Status);
         Assert.Equal("Manche 1 / 1", rounds.Format());
     }
 
