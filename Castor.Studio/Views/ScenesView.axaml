@@ -704,11 +704,11 @@
 											</ToggleButton>
 											<!-- Content and style, text sources only -->
 											<Button Grid.Column="4"
-                                                    IsVisible="{Binding IsTextSource}"
+                                                    IsVisible="{Binding HasTextStyle}"
                                                     Content="✎"
                                                     Click="OnEditTextSourceClick"
-                                                    ToolTip.Tip="Modifier le texte"
-                                                    AutomationProperties.Name="Modifier le texte"
+                                                    ToolTip.Tip="{Binding TextEditLabel}"
+                                                    AutomationProperties.Name="{Binding TextEditLabel}"
                                                     Background="Transparent" Foreground="{DynamicResource AppFg4}"
                                                     BorderThickness="0" FontSize="13" Padding="4,2"
                                                     Cursor="Hand"/>

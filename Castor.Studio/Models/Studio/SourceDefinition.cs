@@ -25,6 +25,10 @@ public sealed class SourceDefinition
     // What a color source paints, and its size. Null for every other kind of source.
     public ColorSourceSettings? ColorFill { get; set; }
 
+    // What a custom source is and how it is set up. Its look is the text style above, whose own
+    // text is only a placeholder: what shows is computed live. Null for every other kind.
+    public CustomSourceDefinition? Custom { get; set; }
+
     // The engine owns the composition: this is only a copy read from it when saving, and given
     // back to it when loading. Null when nothing was read (older files, engine unavailable).
     public SourceLayout? Layout { get; set; }

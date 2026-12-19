@@ -1,9 +1,12 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using CastorApplication.Models.Studio;
 using CastorApplication.Services;
 using CastorApplication.Services.Dialogs;
+using CastorApplication.ViewModels.CustomSources;
 using CastorApplication.ViewModels.Multicam;
 using CastorApplication.ViewModels.Scenes;
 using CastorApplication.ViewModels.Settings;
@@ -32,10 +35,12 @@ public partial class MainViewModel : ViewModelBase
     private readonly IClassicDesktopStyleApplicationLifetime _desktop;
     private readonly StatusMessageService _messages;
     private readonly IUnsavedScenesDialogService _unsavedScenesDialog;
+    private readonly CustomSourceHost? _customSources;
+    private readonly int _fixedPanelCount;
 
     // The menu bar's "Panneaux" entries. Choosing one goes to the Studio page first, since that
     // is where the panel it brings back lives.
-    public IReadOnlyList<StudioPanelEntry> PanelMenu { get; }
+    public ObservableCollection<StudioPanelEntry> PanelMenu { get; }
 
     public string GlobalStatusText => _workspace.IsStreaming
         ? "EN DIRECT"
@@ -70,7 +75,8 @@ public partial class MainViewModel : ViewModelBase
         StudioWorkspaceViewModel workspace,
         IClassicDesktopStyleApplicationLifetime desktop,
         StatusMessageService messages,
-        IUnsavedScenesDialogService unsavedScenesDialog)
+        IUnsavedScenesDialogService unsavedScenesDialog,
+        CustomSourceHost? customSources = null)
     {
         _messages = messages;
         _unsavedScenesDialog = unsavedScenesDialog;
@@ -99,8 +105,43 @@ public partial class MainViewModel : ViewModelBase
             .. _studioDockViewModel.Panels.Select(panel =>
                 new StudioPanelEntry(panel.Title, new RelayCommand(() => ShowPanel(panel.Id)))),
         ];
+        _fixedPanelCount = PanelMenu.Count;
+
+        // Each custom source's panel is offered after the Studio's own, under the source's name.
+        _customSources = customSources;
+        if (_customSources != null)
+        {
+            _customSources.PanelRequested += (_, source) => ShowCustomSourcePanel(source.Source.Id);
+            ((INotifyCollectionChanged)_customSources.Sources).CollectionChanged += (_, _) => RefreshCustomPanelMenu();
+            RefreshCustomPanelMenu();
+        }
 
         ShowStudio();
+    }
+
+    private void RefreshCustomPanelMenu()
+    {
+        if (_customSources is null) return;
+
+        while (PanelMenu.Count > _fixedPanelCount) PanelMenu.RemoveAt(PanelMenu.Count - 1);
+        foreach (var source in _customSources.Sources)
+        {
+            source.PropertyChanged -= OnCustomSourcePropertyChanged;
+            source.PropertyChanged += OnCustomSourcePropertyChanged;
+            var id = source.Source.Id;
+            PanelMenu.Add(new StudioPanelEntry(source.Name, new RelayCommand(() => ShowCustomSourcePanel(id))));
+        }
+    }
+
+    private void OnCustomSourcePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CustomSourceViewModel.Name)) RefreshCustomPanelMenu();
+    }
+
+    private void ShowCustomSourcePanel(Guid sourceId)
+    {
+        ShowStudio();
+        _studioDockViewModel.ShowCustomSourcePanel(sourceId);
     }
 
     [RelayCommand]
@@ -178,7 +219,13 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void Quit() => _desktop.MainWindow?.Close();
 
-    public Task LoadSavedScenesAsync() => _scenesViewModel.LoadSavedScenesAsync();
+    // The layout was read before the scenes: panels of custom sources deleted since are dropped
+    // only now that the scenes say which ones still exist.
+    public async Task LoadSavedScenesAsync()
+    {
+        await _scenesViewModel.LoadSavedScenesAsync();
+        _studioDockViewModel.RemoveOrphanCustomSourcePanels();
+    }
 
     // True when the app may close. With unsaved scene changes the operator chooses; a failed
     // save keeps the app open, on the Scenes page where the error is shown.

@@ -48,10 +48,16 @@ public partial class ScenesView : UserControl
 
         yield return SourceMenu.Item("Renommer", CompositionIcons.Rename,
             () => viewModel.BeginRenameSourceCommand.Execute(source));
-        if (source.IsTextSource)
+        if (source.HasTextStyle)
         {
-            yield return SourceMenu.Item("Modifier le texte…", SourceIcons.Text,
+            yield return SourceMenu.Item(source.TextEditLabel + "…", SourceIcons.Text,
                 () => OpenTextEditor(source, anchor));
+        }
+        if (source.IsCustomSource)
+        {
+            // What it shows is set from its panel, on the Studio page.
+            yield return SourceMenu.Item("Afficher le panneau", SourceIcons.Sparkles,
+                () => viewModel.ShowCustomSourcePanelCommand.Execute(source));
         }
         if (source.IsColorSource)
         {

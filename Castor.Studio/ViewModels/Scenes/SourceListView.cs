@@ -19,7 +19,8 @@ public enum SourceListFilter
     Media,
     Text,
     Image,
-    Color
+    Color,
+    Custom
 }
 
 // One entry of the sources sort/filter flyout. Exactly one of Sort / Filter is set.
@@ -68,6 +69,7 @@ public static class SourceListView
         SourceListFilter.Text => source.Kind == SourceKind.Text,
         SourceListFilter.Image => source.Kind == SourceKind.Image,
         SourceListFilter.Color => source.Kind == SourceKind.Color,
+        SourceListFilter.Custom => source.Kind == SourceKind.Custom,
         _ => true
     };
 
@@ -79,6 +81,7 @@ public static class SourceListView
         SourceKind.Image => 2,
         SourceKind.Text => 3,
         SourceKind.Color => 4,
-        _ => 5
+        SourceKind.Custom => 5,
+        _ => 6
     };
 }

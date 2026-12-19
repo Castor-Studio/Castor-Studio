@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.CustomSourcePaneView"
+             x:DataType="vm:CustomSourceViewModel">
+
+	<!-- The frame every custom source's panel shares: what is on screen now, then the controls of
+	     the kind, picked by the DataTemplate App.axaml declares for its view model. -->
+	<Border Background="{DynamicResource AppSurface}" CornerRadius="0,0,6,6" Padding="12,8,12,10"
+            BorderBrush="{DynamicResource AppBorder}" BorderThickness="1,0,1,1">
+		<DockPanel>
+			<Border DockPanel.Dock="Top" Padding="10,6" CornerRadius="6" Margin="0,0,0,8"
+                    Background="{DynamicResource AppBg}" BorderBrush="{DynamicResource AppBorderStrong}" BorderThickness="1">
+				<TextBlock Text="{Binding Source.LiveText}"
+                           FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AppFg1}"
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="Texte affiché en ce moment"/>
+			</Border>
+			<TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}"
+                       IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="{StaticResource StatusErrorBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+			<ScrollViewer HorizontalScrollBarVisibility="Disabled">
+				<ContentControl Content="{Binding}"/>
+			</ScrollViewer>
+		</DockPanel>
+	</Border>
+</UserControl>
