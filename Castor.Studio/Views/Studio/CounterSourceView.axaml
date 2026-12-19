@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.CounterSourceView"
+             x:DataType="vm:CounterSourceViewModel">
+
+	<!-- The controls of a counter, under the text it shows (CustomSourcePaneView). Every button is
+	     at least 32 px square, to be hit quickly during a live (M7). -->
+	<UserControl.Styles>
+		<Style Selector="Button.count">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="6,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.count.plus">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+		</Style>
+		<Style Selector="Button.secondary">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+		<Style Selector="NumericUpDown">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FormatString" Value="0"/>
+			<Setter Property="Increment" Value="1"/>
+			<Setter Property="Minimum" Value="-999999"/>
+			<Setter Property="Maximum" Value="999999"/>
+		</Style>
+		<Style Selector="Grid.setting > TextBlock">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<!-- The value and how to change it. -->
+		<Grid ColumnDefinitions="*, 6, Auto">
+			<NumericUpDown Grid.Column="0" Value="{Binding Value}" FontSize="16" FontWeight="Bold" MinHeight="32"
+			               Minimum="{Binding Lowest}" Maximum="{Binding Highest}"
+			               AutomationProperties.Name="Valeur"/>
+			<Button Grid.Column="2" Classes="secondary" Content="{Binding ResetLabel}"
+			        Command="{Binding ResetCommand}" IsEnabled="{Binding CanReset}"/>
+		</Grid>
+		<UniformGrid Rows="1">
+			<Button Classes="count" Margin="0,0,3,0" Content="{Binding NegativeStepLabel}"
+			        Command="{Binding AddCommand}" CommandParameter="-step"/>
+			<Button Classes="count" Margin="3,0,3,0" Content="−1"
+			        Command="{Binding AddCommand}" CommandParameter="-1"/>
+			<Button Classes="count plus" Margin="3,0,3,0" Content="+1"
+			        Command="{Binding AddCommand}" CommandParameter="1"/>
+			<Button Classes="count plus" Margin="3,0,0,0" Content="{Binding StepLabel}"
+			        Command="{Binding AddCommand}" CommandParameter="step"/>
+		</UniformGrid>
+
+		<TextBlock Text="{Binding GoalStatus}" Classes="label" HorizontalAlignment="Center"
+		           IsVisible="{Binding HasGoal}"/>
+
+		<!-- Shown even with the section below closed: the stream keeps the last template that
+		     worked until this one is fixed. -->
+		<TextBlock Text="{Binding TemplateError}" IsVisible="{Binding HasTemplateError}"
+		           Foreground="{StaticResource StatusErrorBrush}" FontSize="11" TextWrapping="Wrap"/>
+
+		<Expander Header="Réglages" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="8">
+				<StackPanel Spacing="2">
+					<TextBlock Text="Modèle" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding Template}" PlaceholderText="Morts : {value}"
+					         AutomationProperties.Name="Modèle d'affichage"/>
+					<TextBlock Classes="label" TextWrapping="Wrap" Text="{}{value} : la valeur · {goal} : l'objectif"/>
+				</StackPanel>
+
+				<Grid Classes="setting" ColumnDefinitions="*, Auto" RowDefinitions="Auto, 6, Auto">
+					<TextBlock Grid.Row="0" Grid.Column="0" Text="Valeur de départ"/>
+					<NumericUpDown Grid.Row="0" Grid.Column="1" Width="110" Value="{Binding StartValue}"
+					               AutomationProperties.Name="Valeur de départ"/>
+					<TextBlock Grid.Row="2" Grid.Column="0" Text="Pas des grands boutons"/>
+					<NumericUpDown Grid.Row="2" Grid.Column="1" Width="110" Value="{Binding Step}"
+					               Minimum="1" Maximum="1000" AutomationProperties.Name="Pas des grands boutons"/>
+				</Grid>
+
+				<Grid Classes="setting" ColumnDefinitions="*, Auto">
+					<CheckBox Grid.Column="0" Content="Objectif" IsChecked="{Binding HasGoal}" FontSize="12"/>
+					<NumericUpDown Grid.Column="1" Width="110" Value="{Binding Goal}" IsVisible="{Binding HasGoal}"
+					               AutomationProperties.Name="Objectif"/>
+				</Grid>
+				<StackPanel Spacing="2" IsVisible="{Binding HasGoal}">
+					<TextBlock Text="Texte une fois l'objectif atteint" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding EndText}" PlaceholderText="Laisser vide pour garder le modèle"/>
+				</StackPanel>
+
+				<Grid Classes="setting" ColumnDefinitions="*, Auto" RowDefinitions="Auto, 6, Auto">
+					<CheckBox Grid.Row="0" Grid.Column="0" Content="Minimum" IsChecked="{Binding HasMinimum}" FontSize="12"/>
+					<NumericUpDown Grid.Row="0" Grid.Column="1" Width="110" Value="{Binding Minimum}"
+					               IsVisible="{Binding HasMinimum}" AutomationProperties.Name="Minimum"/>
+					<CheckBox Grid.Row="2" Grid.Column="0" Content="Maximum" IsChecked="{Binding HasMaximum}" FontSize="12"/>
+					<NumericUpDown Grid.Row="2" Grid.Column="1" Width="110" Value="{Binding Maximum}"
+					               IsVisible="{Binding HasMaximum}" AutomationProperties.Name="Maximum"/>
+				</Grid>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>
