@@ -26,6 +26,10 @@ public partial class SourceItemViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isRenaming;
 
+    // What a text source shows, as last accepted by the engine. Null for other kinds.
+    [ObservableProperty]
+    private TextSourceSettings? _textSettings;
+
     public SourceOrigin Origin { get; }
     public string OriginLabel { get; }
     public string OriginPath { get; }
@@ -49,6 +53,7 @@ public partial class SourceItemViewModel : ViewModelBase
             _ => "Audio"
         },
         SourceKind.Media => "Média",
+        SourceKind.Text => "Texte",
         _ => "Source"
     };
 
@@ -66,10 +71,12 @@ public partial class SourceItemViewModel : ViewModelBase
         SourceKind.Audio => AudioCaptureKind is Models.Studio.AudioCaptureKind.Microphone or Models.Studio.AudioCaptureKind.CameraMic
             ? SourceIcons.Mic
             : SourceIcons.Volume,
+        SourceKind.Text => SourceIcons.Text,
         _ => SourceIcons.Movie
     };
 
     public bool IsFileSource => Origin == SourceOrigin.File;
+    public bool IsTextSource => Kind == SourceKind.Text;
 
     public SourceItemViewModel(SourceDefinition source)
     {
@@ -83,6 +90,7 @@ public partial class SourceItemViewModel : ViewModelBase
         OriginPath = source.OriginPath;
         VideoCaptureKind = source.VideoCaptureKind;
         AudioCaptureKind = source.AudioCaptureKind;
+        _textSettings = source.Text;
     }
 
     public SourceDefinition ToDefinition() => new()
@@ -96,7 +104,8 @@ public partial class SourceItemViewModel : ViewModelBase
         OriginLabel = OriginLabel,
         OriginPath = OriginPath,
         VideoCaptureKind = VideoCaptureKind,
-        AudioCaptureKind = AudioCaptureKind
+        AudioCaptureKind = AudioCaptureKind,
+        Text = TextSettings
     };
 
     internal void RefreshLoopState() => OnPropertyChanged(nameof(Loop));
@@ -105,5 +114,6 @@ public partial class SourceItemViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(IconPath));
+        OnPropertyChanged(nameof(IsTextSource));
     }
 }

@@ -4,15 +4,19 @@ public enum SourceKind
 {
     Video = 0,
     Audio = 1,
-    Media = 2
+    Media = 2,
+    Text = 3
 }
 
+// Saved as numbers: new values only ever go at the end.
 public enum SourceOrigin
 {
     HardwareVideo,
     HardwareAudio,
     Network,
-    File
+    File,
+    // Content written in Castor itself: nothing to open on the machine.
+    Text
 }
 
 public enum VideoCaptureKind

@@ -17,7 +17,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         ObsSource Source,
         ObsSceneItem Item,
         bool IsMedia,
-        bool ProvidesVideo)
+        bool ProvidesVideo,
+        bool IsText = false)
     {
         // libobs knows a single crop: the operator's and the zoom's are added up in it. What the
         // zoom added is kept to return one without the other.
@@ -290,7 +291,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                     source,
                     item,
                     request is SourceAddRequest.Media,
-                    request is not SourceAddRequest.Audio));
+                    request is not SourceAddRequest.Audio,
+                    request is SourceAddRequest.Text));
                 source = null;
                 item = null;
                 return SourceRuntimeResult.Success(effectiveName);
@@ -346,6 +348,32 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             catch (Exception exception)
             {
                 return SourceRuntimeResult.Failure($"Renommage impossible dans LibObs : {exception.Message}");
+            }
+        }
+    }
+
+    public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+
+        lock (_gate)
+        {
+            if (!IsAvailable) return SourceRuntimeResult.Unavailable(UnavailableMessageForOperation());
+            if (!_sources.TryGetValue(sceneId, out var sources) || !sources.TryGetValue(sourceId, out var source))
+                return SourceRuntimeResult.Failure("Cette source n'existe pas dans LibObs.");
+            if (!source.IsText)
+                return SourceRuntimeResult.Failure("Seules les sources texte se modifient ainsi.");
+
+            try
+            {
+                using var data = TextSourceObsSettings.Create(settings);
+                source.Source.Update(data);
+                return SourceRuntimeResult.Success(source.Source.Name);
+            }
+            catch (Exception exception)
+            {
+                return SourceRuntimeResult.Failure($"Mise à jour du texte impossible dans LibObs : {exception.Message}");
             }
         }
     }
@@ -2210,8 +2238,15 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             CreateMediaSourceSettings(media)),
         SourceAddRequest.Network network => ObsSource.CreateNetworkMediaSource(network.RequestedName,
             CreateNetworkMediaSourceSettings(network)),
+        SourceAddRequest.Text text => CreateTextSource(text),
         _ => throw new NotSupportedException("Ce type de source n'est pas pris en charge.")
     };
+
+    private static ObsSource CreateTextSource(SourceAddRequest.Text text)
+    {
+        using var settings = TextSourceObsSettings.Create(text.Settings);
+        return ObsSource.Create(ObsKnownIds.Sources.TextGdiPlus, text.RequestedName, settings);
+    }
 
     private static void TryEnumerate(string category, Action enumerate, ICollection<string> failures)
     {
