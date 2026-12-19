@@ -1,0 +1,146 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.TimerSourceView"
+             x:DataType="vm:TimerSourceViewModel">
+
+	<!-- The controls of a timer, under the text it shows (CustomSourcePaneView). Every change goes
+	     to the source as it is made. Radio buttons carry no GroupName: two timers' docks open at
+	     once would otherwise share one group. -->
+	<UserControl.Styles>
+		<Style Selector="Button.timer">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="Padding" Value="10,5"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.timer.main">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="RadioButton.segment">
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="FontSize" Value="12"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+		<Style Selector="NumericUpDown">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FormatString" Value="00"/>
+			<Setter Property="Increment" Value="1"/>
+			<Setter Property="Minimum" Value="0"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<Border Classes="segmented" HorizontalAlignment="Stretch">
+			<UniformGrid Rows="1">
+				<RadioButton Classes="segment" Content="Décompte" IsChecked="{Binding IsCountdown}"
+				             ToolTip.Tip="Compte à rebours depuis une durée"/>
+				<RadioButton Classes="segment" Content="Chrono" IsChecked="{Binding IsStopwatch}"
+				             ToolTip.Tip="Chronomètre, depuis zéro"/>
+				<RadioButton Classes="segment" Content="Date" IsChecked="{Binding IsCountdownToDate}"
+				             ToolTip.Tip="Compte à rebours jusqu'à une date et une heure"/>
+			</UniformGrid>
+		</Border>
+
+		<TextBlock Text="{Binding StatusText}" Classes="label" HorizontalAlignment="Center"
+		           TextTrimming="CharacterEllipsis"/>
+
+		<!-- Start, pause, resume and reset: one main button, which changes with the timer. -->
+		<Grid ColumnDefinitions="*, 6, Auto" IsVisible="{Binding HasRunControls}">
+			<Panel Grid.Column="0">
+				<Button Classes="timer main" Content="Démarrer" Command="{Binding StartCommand}"
+				        IsVisible="{Binding CanStart}"/>
+				<Button Classes="timer main" Content="Pause" Command="{Binding PauseCommand}"
+				        IsVisible="{Binding IsRunning}"/>
+				<Button Classes="timer main" Content="Reprendre" Command="{Binding ResumeCommand}"
+				        IsVisible="{Binding IsPaused}"/>
+			</Panel>
+			<Button Grid.Column="2" Classes="timer" Content="Réinitialiser" Command="{Binding ResetCommand}"
+			        IsEnabled="{Binding CanReset}"/>
+		</Grid>
+
+		<UniformGrid Rows="1" IsVisible="{Binding HasRunControls}" IsEnabled="{Binding CanAdjust}"
+		             ToolTip.Tip="Ajouter ou retirer du temps pendant que le minuteur tourne">
+			<Button Classes="timer" Margin="0,0,3,0" Content="−1 min" Command="{Binding AddTimeCommand}" CommandParameter="-60"/>
+			<Button Classes="timer" Margin="3,0,3,0" Content="−10 s" Command="{Binding AddTimeCommand}" CommandParameter="-10"/>
+			<Button Classes="timer" Margin="3,0,3,0" Content="+10 s" Command="{Binding AddTimeCommand}" CommandParameter="10"/>
+			<Button Classes="timer" Margin="3,0,0,0" Content="+1 min" Command="{Binding AddTimeCommand}" CommandParameter="60"/>
+		</UniformGrid>
+
+		<!-- What to count down from. -->
+		<StackPanel Spacing="4" IsVisible="{Binding IsCountdown}">
+			<TextBlock Text="Durée (h : min : s)" Classes="label"/>
+			<Grid ColumnDefinitions="*, Auto, *, Auto, *">
+				<NumericUpDown Grid.Column="0" Value="{Binding DurationHours}" Maximum="99"
+				               AutomationProperties.Name="Heures"/>
+				<TextBlock Grid.Column="1" Text=":" Margin="4,0" Classes="label"/>
+				<NumericUpDown Grid.Column="2" Value="{Binding DurationMinutes}" Maximum="59"
+				               AutomationProperties.Name="Minutes"/>
+				<TextBlock Grid.Column="3" Text=":" Margin="4,0" Classes="label"/>
+				<NumericUpDown Grid.Column="4" Value="{Binding DurationSeconds}" Maximum="59"
+				               AutomationProperties.Name="Secondes"/>
+			</Grid>
+		</StackPanel>
+
+		<!-- What to count down to. -->
+		<StackPanel Spacing="4" IsVisible="{Binding IsCountdownToDate}">
+			<TextBlock Text="Jusqu'au" Classes="label"/>
+			<CalendarDatePicker SelectedDate="{Binding TargetDate}" HorizontalAlignment="Stretch"
+			                    FontSize="12" AutomationProperties.Name="Date"/>
+			<TimePicker SelectedTime="{Binding TargetTime}" ClockIdentifier="24HourClock"
+			            HorizontalAlignment="Stretch" FontSize="12" AutomationProperties.Name="Heure"/>
+		</StackPanel>
+
+		<Expander Header="Affichage" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="6">
+				<Border Classes="segmented" HorizontalAlignment="Left">
+					<StackPanel Orientation="Horizontal">
+						<RadioButton Classes="segment" Content="hh:mm:ss" IsChecked="{Binding UseHours}"/>
+						<RadioButton Classes="segment" Content="mm:ss" IsChecked="{Binding UseMinutes}"/>
+					</StackPanel>
+				</Border>
+				<CheckBox Content="Afficher les dixièmes" IsChecked="{Binding ShowTenths}" FontSize="12"/>
+
+				<Grid ColumnDefinitions="*, 6, *">
+					<StackPanel Grid.Column="0" Spacing="2">
+						<TextBlock Text="Avant" Classes="label"/>
+						<TextBox Classes="field" Text="{Binding Prefix}" PlaceholderText="Pause : "/>
+					</StackPanel>
+					<StackPanel Grid.Column="2" Spacing="2">
+						<TextBlock Text="Après" Classes="label"/>
+						<TextBox Classes="field" Text="{Binding Suffix}"/>
+					</StackPanel>
+				</Grid>
+
+				<StackPanel Spacing="2" IsVisible="{Binding !IsStopwatch}">
+					<TextBlock Text="Texte à la fin" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding EndText}" PlaceholderText="Laisser vide pour afficher zéro"/>
+				</StackPanel>
+				<CheckBox Content="Continuer sous zéro" IsChecked="{Binding RunPastZero}" FontSize="12"
+				          IsVisible="{Binding !IsStopwatch}"
+				          ToolTip.Tip="Une fois à zéro, le compte à rebours continue en négatif au lieu de s'arrêter"/>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>
