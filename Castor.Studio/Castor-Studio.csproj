@@ -31,7 +31,7 @@
 		<PackageReference Include="Dock.Model.Mvvm" Version="12.1.0.6" />
 		<PackageReference Include="Dock.Serializer.SystemTextJson" Version="12.1.0.6" />
 
-		<PackageReference Include="LibObs" Version="0.7.0" />
+		<PackageReference Include="LibObs" Version="0.8.0" />
 		<PackageReference Include="Castor.AI" Version="0.1.0" />
 		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
 
