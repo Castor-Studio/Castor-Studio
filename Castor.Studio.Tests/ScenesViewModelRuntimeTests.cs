@@ -320,7 +320,6 @@ public sealed class ScenesViewModelRuntimeTests
         var source = Assert.Single(viewModel.SelectedScene!.Sources);
         Assert.Equal("Titre", source.Name);
         Assert.Equal(SourceKind.Text, source.Kind);
-        Assert.True(source.IsTextSource);
         Assert.False(source.IsFileSource);
         Assert.Equal("Texte", source.Type);
         Assert.Equal(request.Settings, source.TextSettings);

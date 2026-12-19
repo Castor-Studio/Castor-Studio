@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.LapTimerSourceView"
+             x:DataType="vm:LapTimerSourceViewModel">
+
+	<!-- The controls of a lap timer, under the text it shows (CustomSourcePaneView): the run, then
+	     its laps, the last one first and the best one outlined. Buttons used during a live are at
+	     least 32 px square (M7). Radio buttons carry no GroupName: two docks open at once would
+	     otherwise share one group. -->
+	<UserControl.Styles>
+		<Style Selector="Button.lap">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.lap.main">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Button.lap.danger">
+			<Setter Property="Background" Value="{DynamicResource StatusErrorBrush}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBrush}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Border.confirm">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBrush}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="8"/>
+		</Style>
+		<Style Selector="Border.lapRow">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="Padding" Value="8,5"/>
+		</Style>
+		<Style Selector="Border.lapRow.best">
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+		</Style>
+		<Style Selector="Border.lapRow TextBlock">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Border.lapRow.best TextBlock.time">
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Border.lapRow TextBlock.split">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+		</Style>
+		<Style Selector="Border.lapRow TextBlock.ahead">
+			<Setter Property="Foreground" Value="{DynamicResource StatusOkBrush}"/>
+		</Style>
+		<Style Selector="Border.lapRow TextBlock.behind">
+			<Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}"/>
+		</Style>
+		<Style Selector="RadioButton.segment">
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="FontSize" Value="12"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBlock.error">
+			<Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<!-- The run. -->
+		<UniformGrid Rows="1">
+			<Button Classes="lap main" Margin="0,0,3,0" Content="{Binding StartLabel}"
+			        Command="{Binding StartPauseCommand}"/>
+			<Button Classes="lap main" Margin="3,0,3,0" Content="Tour"
+			        Command="{Binding LapCommand}" IsEnabled="{Binding CanLap}"
+			        ToolTip.Tip="Enregistre le temps du tour en cours"/>
+			<Button Classes="lap" Margin="3,0,0,0" Content="Remettre à zéro"
+			        Command="{Binding ResetCommand}" IsEnabled="{Binding CanReset}"/>
+		</UniformGrid>
+
+		<!-- Laps are only lost once confirmed. -->
+		<Border Classes="confirm" IsVisible="{Binding IsConfirmingReset}">
+			<Grid ColumnDefinitions="*, 6, Auto, 6, Auto">
+				<TextBlock Grid.Column="0" Text="{Binding ResetQuestion}" FontSize="12" TextWrapping="Wrap"
+				           VerticalAlignment="Center"/>
+				<Button Grid.Column="2" Classes="lap danger" Content="Effacer" Command="{Binding ConfirmResetCommand}"/>
+				<Button Grid.Column="4" Classes="lap" Content="Annuler" Command="{Binding CancelResetCommand}"/>
+			</Grid>
+		</Border>
+
+		<TextBlock Text="{Binding Status}" Classes="label" HorizontalAlignment="Center"/>
+		<TextBlock Text="{Binding TemplateError}" Classes="error" IsVisible="{Binding HasTemplateError}"/>
+
+		<!-- The laps, the last one first. -->
+		<ItemsControl ItemsSource="{Binding Laps}" IsVisible="{Binding HasLaps}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<StackPanel Spacing="4"/>
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="vm:LapViewModel">
+					<Border Classes="lapRow" Classes.best="{Binding IsBest}">
+						<Grid ColumnDefinitions="60, *, *, Auto">
+							<TextBlock Grid.Column="0" Text="{Binding Label}"/>
+							<TextBlock Grid.Column="1" Classes="time" Text="{Binding Time}" ToolTip.Tip="Temps du tour"/>
+							<TextBlock Grid.Column="2" Classes="split" Text="{Binding Split}" ToolTip.Tip="Temps cumulé"/>
+							<TextBlock Grid.Column="3" Text="{Binding Delta}" Classes.ahead="{Binding IsAhead}"
+							           Classes.behind="{Binding IsBehind}" ToolTip.Tip="Écart à la référence"/>
+						</Grid>
+					</Border>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+
+		<UniformGrid Rows="1" IsVisible="{Binding HasLaps}">
+			<Button Classes="lap" Margin="0,0,3,0" Content="Exporter en CSV" Click="OnExportClick"/>
+			<Button Classes="lap" Margin="3,0,0,0" Content="Prendre comme référence"
+			        Command="{Binding UseAsReferenceCommand}" IsEnabled="{Binding CanUseAsReference}"
+			        ToolTip.Tip="Les prochains tours seront comparés à ceux-ci"/>
+		</UniformGrid>
+		<TextBlock Text="{Binding ExportMessage}" Classes="label" TextWrapping="Wrap"
+		           Classes.error="{Binding ExportFailed}"/>
+
+		<Expander Header="Réglages" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="8">
+				<StackPanel Spacing="2">
+					<TextBlock Text="Modèle" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding Template}" PlaceholderText="{}{time} — Tour {lap}"
+					         AutomationProperties.Name="Modèle d'affichage"/>
+					<TextBlock Classes="label" TextWrapping="Wrap"
+					           Text="{}{time} : le temps · {lap} : le tour en cours · {last} : le dernier tour · {best} : le meilleur tour · {delta} : l'écart du dernier tour à sa référence"/>
+				</StackPanel>
+
+				<StackPanel Spacing="4">
+					<TextBlock Text="Format" Classes="label"/>
+					<StackPanel Orientation="Horizontal" Spacing="10">
+						<Border Classes="segmented">
+							<StackPanel Orientation="Horizontal">
+								<RadioButton Classes="segment" Content="hh:mm:ss" IsChecked="{Binding ShowsHours}"/>
+								<RadioButton Classes="segment" Content="mm:ss" IsChecked="{Binding ShowsMinutes}"/>
+							</StackPanel>
+						</Border>
+						<CheckBox Content="Dixièmes" IsChecked="{Binding ShowTenths}" FontSize="12"/>
+					</StackPanel>
+				</StackPanel>
+
+				<Grid ColumnDefinitions="*, Auto">
+					<TextBlock Grid.Column="0" Text="Derniers tours affichés sous le temps" Classes="label" TextWrapping="Wrap"/>
+					<NumericUpDown Grid.Column="1" Width="110" Value="{Binding Lines}" FontSize="12" FormatString="0"
+					               Increment="1" Minimum="0" Maximum="10"
+					               AutomationProperties.Name="Nombre de derniers tours affichés"/>
+				</Grid>
+
+				<StackPanel Spacing="2">
+					<TextBlock Text="Temps de référence, un par ligne (tour 1 en premier)" Classes="label" TextWrapping="Wrap"/>
+					<TextBox Classes="field" Text="{Binding ReferencesText}" AcceptsReturn="True" TextWrapping="NoWrap"
+					         MinHeight="60" MaxHeight="160" PlaceholderText="1:23.45&#10;1:21.80"
+					         AutomationProperties.Name="Temps de référence"/>
+					<TextBlock Text="{Binding ReferenceError}" Classes="error" IsVisible="{Binding HasReferenceError}"/>
+				</StackPanel>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>

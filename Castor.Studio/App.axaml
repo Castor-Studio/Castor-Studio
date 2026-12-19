@@ -46,6 +46,7 @@
         <DataTemplate DataType="{x:Type customVm:QuickMessageSourceViewModel}"><studioViews:QuickMessageSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type customVm:SessionDurationSourceViewModel}"><studioViews:SessionDurationSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type customVm:RoundsSourceViewModel}"><studioViews:RoundsSourceView/></DataTemplate>
+        <DataTemplate DataType="{x:Type customVm:LapTimerSourceViewModel}"><studioViews:LapTimerSourceView/></DataTemplate>
         <DataTemplate DataType="{x:Type docking:CustomSourceTool}"><studioViews:CustomSourcePaneView DataContext="{Binding Context}"/></DataTemplate>
     </Application.DataTemplates>
 
