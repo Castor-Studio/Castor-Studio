@@ -1148,6 +1148,7 @@ public sealed class SceneCompositionViewModelTests
 
         public SourceRuntimeResult RemoveSource(Guid scene, Guid source) => SourceRuntimeResult.Success();
         public SourceRuntimeResult RenameSource(Guid scene, Guid source, string requestedName) => SourceRuntimeResult.Success(requestedName);
+        public SourceRuntimeResult SetSourceVisible(Guid scene, Guid source, bool visible) => SourceRuntimeResult.Success();
         public SourceRuntimeResult SetMediaLoop(Guid scene, Guid source, bool loop) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateTextSource(Guid scene, Guid source, TextSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateImageSource(Guid scene, Guid source, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();

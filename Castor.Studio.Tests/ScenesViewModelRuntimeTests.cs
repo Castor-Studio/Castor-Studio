@@ -1658,6 +1658,7 @@ public sealed class ScenesViewModelRuntimeTests
             (_, _, name) => SourceRuntimeResult.Success(name.Trim());
         public int RenameCalls { get; private set; }
 
+        public SourceRuntimeResult SetSourceVisible(Guid sceneId, Guid sourceId, bool visible) => throw new NotSupportedException();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName)
         {
             RenameCalls++;
