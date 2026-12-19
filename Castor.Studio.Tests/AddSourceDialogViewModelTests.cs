@@ -40,7 +40,7 @@ public sealed class AddSourceDialogViewModelTests
 
         await viewModel.Refresh(CancellationToken.None);
 
-        Assert.Equal(8, viewModel.Categories.Count);
+        Assert.Equal(9, viewModel.Categories.Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Monitors).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Windows).Count);
         Assert.Equal(1, viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Cameras).Count);
@@ -50,7 +50,7 @@ public sealed class AddSourceDialogViewModelTests
     }
 
     [Fact]
-    public async Task Search_filters_current_category_and_files_expose_one_media_choice()
+    public async Task Search_filters_current_category_and_files_expose_media_and_image_choices()
     {
         var runtime = new FakeSourceRuntime
         {
@@ -69,8 +69,12 @@ public sealed class AddSourceDialogViewModelTests
         viewModel.SearchText = "";
         viewModel.SelectCategoryCommand.Execute(
             viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Files));
-        var media = Assert.Single(viewModel.VisibleItems);
-        Assert.IsType<AddSourceResult.Media>(media.FixedResult);
+        Assert.Collection(viewModel.VisibleItems,
+            media => Assert.IsType<AddSourceResult.Media>(media.FixedResult),
+            image => Assert.IsType<AddSourceResult.Image>(image.FixedResult));
+
+        viewModel.SearchText = "png";
+        Assert.IsType<AddSourceResult.Image>(Assert.Single(viewModel.VisibleItems).FixedResult);
     }
 
     [Fact]
@@ -132,6 +136,36 @@ public sealed class AddSourceDialogViewModelTests
         var text = Assert.IsType<AddSourceResult.Text>(result);
         Assert.Equal("Texte", text.Name);
         Assert.Equal("Pause\nOn revient vite", text.Content);
+    }
+
+    [Fact]
+    public void Color_needs_a_valid_color_and_falls_back_to_a_default_name()
+    {
+        var viewModel = new AddSourceDialogViewModel(new FakeSourceRuntime(), null);
+        viewModel.SelectCategoryCommand.Execute(
+            viewModel.Categories.Single(category => category.Kind == AddSourceCategoryKind.Color));
+        AddSourceResult? result = null;
+        viewModel.CloseRequested += closed => result = closed;
+
+        Assert.True(viewModel.IsColorCategory);
+        Assert.False(viewModel.IsListCategory);
+        Assert.False(viewModel.IsNetworkCategory);
+        // The field starts on a valid color, so one click adds a background.
+        Assert.True(viewModel.CanConfirm);
+
+        viewModel.ColorValue = "#12";
+        Assert.False(viewModel.CanConfirm);
+        viewModel.ConfirmCommand.Execute(null);
+        Assert.Null(result);
+
+        viewModel.SetColorValueCommand.Execute("#00B140");
+        Assert.Equal("#00B140", viewModel.ColorPreview);
+        viewModel.ColorValue = "0f0";
+        viewModel.ConfirmCommand.Execute(null);
+
+        var color = Assert.IsType<AddSourceResult.ColorFill>(result);
+        Assert.Equal("Couleur", color.Name);
+        Assert.Equal("#00FF00", color.Color);
     }
 
     [Theory]
@@ -276,6 +310,8 @@ public sealed class AddSourceDialogViewModelTests
         public SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId) => SourceRuntimeResult.Success();
         public SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop) => SourceRuntimeResult.Success();
         public SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden) => SourceRuntimeResult.Success();
+        public SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings) => SourceRuntimeResult.Success();
         public SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName) =>
             SourceRuntimeResult.Success(requestedName);
         public SourceOrderResult GetSourceOrder(Guid sceneId) => SourceOrderResult.Success([]);

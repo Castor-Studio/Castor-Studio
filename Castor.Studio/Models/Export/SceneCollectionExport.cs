@@ -38,10 +38,16 @@ public sealed class SourceExport
     public VideoCaptureKind? VideoCaptureKind { get; set; }
     public AudioCaptureKind? AudioCaptureKind { get; set; }
 
+    // Images only.
+    public bool UnloadWhenHidden { get; set; }
+
     public SourceLayoutExport? Layout { get; set; }
 
     // Text sources only.
     public TextSourceExport? Text { get; set; }
+
+    // Color sources only.
+    public ColorSourceExport? ColorFill { get; set; }
 }
 
 // Defaults match TextSourceSettings: a field missing from a file keeps the default look.
@@ -79,4 +85,13 @@ public sealed class SourceLayoutExport
     public double Zoom { get; set; } = SourceZoom.MinFactor;
     public double ZoomCenterX { get; set; } = 0.5;
     public double ZoomCenterY { get; set; } = 0.5;
+}
+
+// Defaults match ColorSourceSettings: a field missing from a file keeps the default.
+public sealed class ColorSourceExport
+{
+    public string Color { get; set; } = ColorSourceSettings.DefaultColor;
+    public int Opacity { get; set; } = ColorSourceSettings.Default.Opacity;
+    public int Width { get; set; } = ColorSourceSettings.Default.Width;
+    public int Height { get; set; } = ColorSourceSettings.Default.Height;
 }

@@ -24,6 +24,12 @@ internal abstract record SourceAddRequest(Guid SourceId, string RequestedName)
     public sealed record Text(Guid SourceId, string RequestedName, TextSourceSettings Settings)
         : SourceAddRequest(SourceId, RequestedName);
 
+    public sealed record Image(Guid SourceId, string RequestedName, string FilePath, bool UnloadWhenHidden)
+        : SourceAddRequest(SourceId, RequestedName);
+
+    public sealed record ColorFill(Guid SourceId, string RequestedName, ColorSourceSettings Settings)
+        : SourceAddRequest(SourceId, RequestedName);
+
     public sealed record Network(Guid SourceId, string RequestedName, string Url)
         : SourceAddRequest(SourceId, RequestedName)
     {
@@ -126,6 +132,13 @@ internal interface ISourceRuntime
     SourceRuntimeResult AddSource(Guid sceneId, SourceAddRequest request);
     SourceRuntimeResult RemoveSource(Guid sceneId, Guid sourceId);
     SourceRuntimeResult SetMediaLoop(Guid sceneId, Guid sourceId, bool loop);
+
+    /// <summary>
+    /// Gives a color source a new color, opacity or size, applied in place: the source keeps
+    /// its name, its layer and its transform. A refused update leaves it as it was.
+    /// </summary>
+    SourceRuntimeResult UpdateColorSource(Guid sceneId, Guid sourceId, ColorSourceSettings settings);
+
     SourceRuntimeResult RenameSource(Guid sceneId, Guid sourceId, string requestedName);
 
     /// <summary>
@@ -133,6 +146,13 @@ internal interface ISourceRuntime
     /// its layer and its transform. A refused update leaves it as it was.
     /// </summary>
     SourceRuntimeResult UpdateTextSource(Guid sceneId, Guid sourceId, TextSourceSettings settings);
+
+    /// <summary>
+    /// Points an image source at a file and sets whether it is freed while hidden, in place: the
+    /// source keeps its name, its layer and its transform. A missing file is accepted, the source
+    /// then shows nothing until it is given one that exists.
+    /// </summary>
+    SourceRuntimeResult UpdateImageSource(Guid sceneId, Guid sourceId, string filePath, bool unloadWhenHidden);
 
     /// <summary>
     /// Stacking order the engine holds for this scene, from foreground to background. This is
