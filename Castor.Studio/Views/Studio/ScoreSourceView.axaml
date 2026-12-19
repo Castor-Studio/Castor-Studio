@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.ScoreSourceView"
+             x:DataType="vm:ScoreSourceViewModel">
+
+	<!-- The controls of a score, under the text it shows (CustomSourcePaneView). Each side gets a
+	     row of its own so the dock stays usable at its narrowest; every button is at least 32 px
+	     square, to be hit quickly during a live (M7). -->
+	<UserControl.Styles>
+		<Style Selector="Button.score">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="6,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.score.plus">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+		</Style>
+		<Style Selector="Button.secondary">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="NumericUpDown.score-value">
+			<Setter Property="FontSize" Value="16"/>
+			<Setter Property="FontWeight" Value="Bold"/>
+			<Setter Property="FormatString" Value="0"/>
+			<Setter Property="Increment" Value="1"/>
+			<Setter Property="Width" Value="96"/>
+			<Setter Property="MinHeight" Value="32"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="10">
+		<!-- Home. -->
+		<StackPanel Spacing="4">
+			<Grid ColumnDefinitions="*, 6, Auto">
+				<TextBox Grid.Column="0" Classes="field" Text="{Binding HomeName}"
+				         AutomationProperties.Name="Nom de l'équipe à domicile"/>
+				<NumericUpDown Grid.Column="2" Classes="score-value" Value="{Binding HomeScore}"
+				               Minimum="{Binding MinScore}" Maximum="99999"
+				               AutomationProperties.Name="Score à domicile"/>
+			</Grid>
+			<UniformGrid Rows="1">
+				<Button Classes="score" Margin="0,0,3,0" Content="{Binding NegativeStepLabel}"
+				        Command="{Binding AddHomeCommand}" CommandParameter="-step"/>
+				<Button Classes="score" Margin="3,0,3,0" Content="−1"
+				        Command="{Binding AddHomeCommand}" CommandParameter="-1"/>
+				<Button Classes="score plus" Margin="3,0,3,0" Content="+1"
+				        Command="{Binding AddHomeCommand}" CommandParameter="1"/>
+				<Button Classes="score plus" Margin="3,0,0,0" Content="{Binding StepLabel}"
+				        Command="{Binding AddHomeCommand}" CommandParameter="step"/>
+			</UniformGrid>
+		</StackPanel>
+
+		<!-- Away. -->
+		<StackPanel Spacing="4">
+			<Grid ColumnDefinitions="*, 6, Auto">
+				<TextBox Grid.Column="0" Classes="field" Text="{Binding AwayName}"
+				         AutomationProperties.Name="Nom de l'équipe à l'extérieur"/>
+				<NumericUpDown Grid.Column="2" Classes="score-value" Value="{Binding AwayScore}"
+				               Minimum="{Binding MinScore}" Maximum="99999"
+				               AutomationProperties.Name="Score à l'extérieur"/>
+			</Grid>
+			<UniformGrid Rows="1">
+				<Button Classes="score" Margin="0,0,3,0" Content="{Binding NegativeStepLabel}"
+				        Command="{Binding AddAwayCommand}" CommandParameter="-step"/>
+				<Button Classes="score" Margin="3,0,3,0" Content="−1"
+				        Command="{Binding AddAwayCommand}" CommandParameter="-1"/>
+				<Button Classes="score plus" Margin="3,0,3,0" Content="+1"
+				        Command="{Binding AddAwayCommand}" CommandParameter="1"/>
+				<Button Classes="score plus" Margin="3,0,0,0" Content="{Binding StepLabel}"
+				        Command="{Binding AddAwayCommand}" CommandParameter="step"/>
+			</UniformGrid>
+		</StackPanel>
+
+		<Grid ColumnDefinitions="*, 6, *">
+			<Button Grid.Column="0" Classes="secondary" Content="Inverser" Command="{Binding SwapCommand}"
+			        ToolTip.Tip="Échanger les noms et les scores des deux équipes"/>
+			<Button Grid.Column="2" Classes="secondary" Content="Remettre à zéro" Command="{Binding ResetCommand}"
+			        IsEnabled="{Binding CanReset}"/>
+		</Grid>
+
+		<!-- Shown even with the section below closed: the stream keeps the last template that
+		     worked until this one is fixed. -->
+		<TextBlock Text="{Binding TemplateError}" IsVisible="{Binding HasTemplateError}"
+		           Foreground="{StaticResource StatusErrorBrush}" FontSize="11" TextWrapping="Wrap"/>
+
+		<Expander Header="Affichage" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="6">
+				<TextBlock Text="Modèle" Classes="label"/>
+				<TextBox Classes="field" Text="{Binding Template}" AutomationProperties.Name="Modèle d'affichage"/>
+				<TextBlock Classes="label" TextWrapping="Wrap"
+				           Text="{}{home} et {away} : noms · {homeScore} et {awayScore} : scores"/>
+
+				<Grid ColumnDefinitions="*, Auto">
+					<TextBlock Grid.Column="0" Text="Pas des grands boutons" Classes="label"/>
+					<NumericUpDown Grid.Column="1" Value="{Binding Step}" Minimum="1" Maximum="100"
+					               Increment="1" FormatString="0" FontSize="12" Width="96"
+					               AutomationProperties.Name="Pas des grands boutons"/>
+				</Grid>
+				<CheckBox Content="Autoriser les scores négatifs" IsChecked="{Binding AllowNegative}" FontSize="12"/>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>
