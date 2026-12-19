@@ -1,0 +1,198 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CastorApplication.ViewModels.CustomSources"
+             x:Class="CastorApplication.Views.Studio.RoundsSourceView"
+             x:DataType="vm:RoundsSourceViewModel">
+
+	<!-- The controls of rounds, under the text they show (CustomSourcePaneView): moving on, then
+	     the round or the stages, edited live. Buttons used during a live are at least 32 px
+	     square (M7). Radio buttons carry no GroupName: two docks open at once would otherwise
+	     share one group. -->
+	<UserControl.Styles>
+		<Style Selector="Button.round">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="MinWidth" Value="32"/>
+			<Setter Property="MinHeight" Value="32"/>
+			<Setter Property="Padding" Value="10,4"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.round.main">
+			<Setter Property="Background" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+			<Setter Property="Foreground" Value="White"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+		<Style Selector="Button.icon">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg2}"/>
+			<Setter Property="Width" Value="32"/>
+			<Setter Property="Height" Value="32"/>
+			<Setter Property="Padding" Value="0"/>
+			<Setter Property="CornerRadius" Value="5"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Cursor" Value="Hand"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.icon:disabled">
+			<Setter Property="Opacity" Value="0.35"/>
+		</Style>
+		<!-- The theme fills a disabled button; an icon button stays bare, only faded. -->
+		<Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="Transparent"/>
+		</Style>
+		<Style Selector="Border.stage">
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="6,4"/>
+		</Style>
+		<Style Selector="Border.stage.current">
+			<Setter Property="BorderBrush" Value="{DynamicResource AppAccentFill}"/>
+		</Style>
+		<Style Selector="RadioButton.segment">
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="FontSize" Value="12"/>
+		</Style>
+		<!-- The mode picker spans the dock: each half fills its cell, its label centered. -->
+		<Style Selector="UniformGrid > RadioButton.segment">
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+		</Style>
+		<Style Selector="TextBlock.label">
+			<Setter Property="Foreground" Value="{DynamicResource AppFg3}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="TextBlock.error">
+			<Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
+		</Style>
+		<Style Selector="TextBox.field">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Padding" Value="8,5"/>
+			<Setter Property="Background" Value="{DynamicResource AppSurface2}"/>
+			<Setter Property="Foreground" Value="{DynamicResource AppFg1}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource AppBorder2}"/>
+			<Setter Property="CornerRadius" Value="5"/>
+		</Style>
+		<Style Selector="NumericUpDown">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FormatString" Value="0"/>
+			<Setter Property="Increment" Value="1"/>
+			<Setter Property="Minimum" Value="1"/>
+			<Setter Property="Maximum" Value="999"/>
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="8">
+		<Border Classes="segmented" HorizontalAlignment="Stretch">
+			<UniformGrid Rows="1">
+				<RadioButton Classes="segment" Content="Numéros" IsChecked="{Binding IsNumbered}"
+				             ToolTip.Tip="Manche 2 / 5"/>
+				<RadioButton Classes="segment" Content="Étapes" IsChecked="{Binding IsStaged}"
+				             ToolTip.Tip="Des étapes nommées : Q1, Mi-temps, Prolongations"/>
+			</UniformGrid>
+		</Border>
+
+		<!-- Moving on. -->
+		<UniformGrid Rows="1">
+			<Button Classes="round" Margin="0,0,3,0" Content="◀  Précédent"
+			        Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}"/>
+			<Button Classes="round main" Margin="3,0,0,0" Content="{Binding NextLabel}"
+			        Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}"/>
+		</UniformGrid>
+		<Grid ColumnDefinitions="*, 6, Auto">
+			<TextBlock Grid.Column="0" Text="{Binding Status}" Classes="label" TextWrapping="Wrap"/>
+			<Button Grid.Column="2" Classes="round" Content="Revenir au début"
+			        Command="{Binding ResetCommand}" IsEnabled="{Binding CanReset}"/>
+		</Grid>
+
+		<!-- Numbered: the round, typed to jump to it, and how many there are. -->
+		<StackPanel Spacing="8" IsVisible="{Binding IsNumbered}">
+			<!-- No spinner: Précédent and Suivant already step, and the room goes to the number.
+			     Typed, or the mouse wheel. -->
+			<Grid ColumnDefinitions="Auto, 6, 64, 6, Auto, 6, 64">
+				<TextBlock Grid.Column="0" Text="Manche" Classes="label"/>
+				<NumericUpDown Grid.Column="2" Value="{Binding Current}" ShowButtonSpinner="False" TextAlignment="Center"
+				               AutomationProperties.Name="Manche en cours"/>
+				<TextBlock Grid.Column="4" Text="sur" Classes="label"/>
+				<NumericUpDown Grid.Column="6" Value="{Binding Total}" ShowButtonSpinner="False" TextAlignment="Center"
+				               AutomationProperties.Name="Nombre de manches"/>
+			</Grid>
+			<!-- The stream keeps the last template that worked until this one is fixed. -->
+			<TextBlock Text="{Binding TemplateError}" Classes="error" IsVisible="{Binding ShowsTemplateError}"/>
+		</StackPanel>
+
+		<!-- Stages: adding one with Entrée or the button, then the list, the current one outlined. -->
+		<StackPanel Spacing="8" IsVisible="{Binding IsStaged}">
+			<Grid ColumnDefinitions="*, 6, Auto">
+				<TextBox Grid.Column="0" Classes="field" Text="{Binding NewStage}" PlaceholderText="Nouvelle étape : Q1, Mi-temps…"
+				         AutomationProperties.Name="Nouvelle étape">
+					<TextBox.KeyBindings>
+						<KeyBinding Gesture="Enter" Command="{Binding AddCommand}"/>
+					</TextBox.KeyBindings>
+				</TextBox>
+				<Button Grid.Column="2" Classes="round main" Content="Ajouter" Command="{Binding AddCommand}"
+				        IsEnabled="{Binding CanAdd}"/>
+			</Grid>
+
+			<ItemsControl ItemsSource="{Binding Stages}">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate>
+						<StackPanel Spacing="4"/>
+					</ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="vm:RoundStageViewModel">
+						<Border Classes="stage" Classes.current="{Binding IsCurrent}">
+							<Grid ColumnDefinitions="*, Auto, Auto, Auto, Auto">
+								<TextBox Grid.Column="0" Classes="field" Text="{Binding Name}" VerticalContentAlignment="Center"
+								         AutomationProperties.Name="Nom de l'étape"/>
+								<Button Grid.Column="1" Classes="icon" Content="▶" Margin="4,0,0,0"
+								        Command="{Binding ShowNowCommand}"
+								        ToolTip.Tip="Passer à cette étape" AutomationProperties.Name="Passer à cette étape"/>
+								<Button Grid.Column="2" Classes="icon" Content="▲"
+								        Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+								        ToolTip.Tip="Monter" AutomationProperties.Name="Monter"/>
+								<Button Grid.Column="3" Classes="icon" Content="▼"
+								        Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+								        ToolTip.Tip="Descendre" AutomationProperties.Name="Descendre"/>
+								<Button Grid.Column="4" Classes="icon" Content="✕"
+								        Command="{Binding RemoveCommand}"
+								        ToolTip.Tip="Supprimer" AutomationProperties.Name="Supprimer l'étape"/>
+							</Grid>
+						</Border>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+		</StackPanel>
+
+		<Expander Header="Réglages" HorizontalAlignment="Stretch" Padding="8">
+			<StackPanel Spacing="8">
+				<StackPanel Spacing="2" IsVisible="{Binding IsNumbered}">
+					<TextBlock Text="Modèle" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding Template}" PlaceholderText="Manche {current} / {total}"
+					         AutomationProperties.Name="Modèle d'affichage"/>
+					<TextBlock Classes="label" TextWrapping="Wrap" Text="{}{current} : la manche en cours · {total} : le nombre de manches"/>
+				</StackPanel>
+
+				<StackPanel Spacing="2">
+					<TextBlock Text="Texte après la dernière" Classes="label"/>
+					<TextBox Classes="field" Text="{Binding EndText}" PlaceholderText="Vide : la dernière reste affichée"
+					         AutomationProperties.Name="Texte après la dernière manche ou étape"/>
+				</StackPanel>
+			</StackPanel>
+		</Expander>
+	</StackPanel>
+</UserControl>
