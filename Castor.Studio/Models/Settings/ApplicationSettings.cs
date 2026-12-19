@@ -69,4 +69,10 @@ public sealed class ApplicationSettings
 
     public static string DefaultOutputPath =>
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+
+    // Seconds of program kept by the replay buffer. Read when the buffer starts: a change
+    // applies to the next live or program recording.
+    public int ReplayBufferSeconds { get; set; } = DefaultReplayBufferSeconds;
+
+    public const int DefaultReplayBufferSeconds = 30;
 }

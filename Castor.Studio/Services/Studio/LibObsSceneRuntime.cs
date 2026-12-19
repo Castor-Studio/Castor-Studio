@@ -6,12 +6,18 @@ using LibObs;
 
 namespace CastorApplication.Services.Studio;
 
-internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecordingRuntime, IStreamingRuntime, IScenePreviewRuntime, IAiSceneSourceProvider, IDisposable
+internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecordingRuntime, IStreamingRuntime, IReplayRuntime, IScenePreviewRuntime, IAiSceneSourceProvider, IDisposable
 {
     private const string FfmpegOutputId = "ffmpeg_output";
     private const string LibVpxVp9EncoderName = "libvpx-vp9";
     private const string LibOpusEncoderName = "libopus";
     private const string WinRtRuntimeRelativePath = "obs-runtime\\bin\\64bit\\libobs-winrt.dll";
+    // Memory cap of the replay buffer, far above what its duration needs at a live bitrate.
+    private const int ReplayBufferMaxSizeMegabytes = 512;
+    private const int MaxReplayBufferSeconds = 600;
+    // Writing a buffer to disk takes about a second; a save queued behind another waits for
+    // that one too.
+    private static readonly TimeSpan ReplayClipSaveTimeout = TimeSpan.FromSeconds(20);
 
     private sealed record NativeSource(
         ObsSource Source,
@@ -93,6 +99,35 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         public required ObsService Service { get; init; }
     }
 
+    // The replay buffer: a view rendering only output channel 0, encoders of its own, and the
+    // replay_buffer output keeping their last packets. It lives while the program channel is
+    // in use.
+    private sealed class ReplayBufferSession : OutputSession
+    {
+        public required ObsView View { get; init; }
+        public required ObsEncoder VideoEncoder { get; init; }
+        public required ObsEncoder AudioEncoder { get; init; }
+        public required string Directory { get; init; }
+        public EventHandler<ObsReplaySavedEventArgs>? SavedHandler { get; set; }
+        // The save libobs is writing, if any. One at a time: libobs reads the file name from the
+        // output settings on its encoder thread, so the name only changes while no save is
+        // in flight.
+        public ReplayClipSave? InFlight { get; set; }
+        // Saves asked for while another is written: libobs would merge them into the next clip
+        // anyway, so they all get that one.
+        public List<TaskCompletionSource<ReplayClipResult>> Queued { get; } = [];
+        // Every path handed out by this buffer: a clip being written is not on disk yet.
+        public HashSet<string> IssuedPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool HasStarted { get; set; }
+        public bool IsActive => HasStarted && !Ended;
+    }
+
+    private sealed class ReplayClipSave(string path, IEnumerable<TaskCompletionSource<ReplayClipResult>> waiters)
+    {
+        public string Path { get; } = path;
+        public List<TaskCompletionSource<ReplayClipResult>> Waiters { get; } = [.. waiters];
+    }
+
     private readonly object _gate = new();
     private readonly Dictionary<Guid, ObsScene> _scenes = [];
     private readonly Dictionary<Guid, Dictionary<Guid, NativeSource>> _sources = [];
@@ -111,6 +146,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
     private ObsTransition? _programTransition;
     private SceneTransitionKind _programTransitionKind;
     private Guid? _programSceneId;
+    private ReplayBufferSession? _replayBuffer;
     // The audio format the running outputs were started with: libobs cannot reset audio while
     // one of them is active, so a live and a recording running together must agree on it.
     private (int SampleRate, int Channels)? _audioFormat;
@@ -147,6 +183,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
 
     public event EventHandler<RecordingStateChangedEventArgs>? StateChanged;
     public event EventHandler<StreamingStateChangedEventArgs>? StreamingStateChanged;
+    public event EventHandler<ReplayBufferStateChangedEventArgs>? ReplayBufferStateChanged;
+    public event EventHandler<ReplayClipSavedEventArgs>? ReplayClipSaved;
     public event EventHandler? PreviewResetRequested;
 
     public LibObsSceneRuntime(
@@ -1097,6 +1135,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                 if (request.FollowsProgram)
                 {
                     ShowOnProgram(request.SceneId, scene);
+                    EnsureReplayBufferRunning(request.VideoBitrateKbps, request.AudioBitrateKbps);
                 }
                 else
                 {
@@ -1358,6 +1397,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             {
                 if (!recording) ResetAudioFormat(request.AudioSampleRate, request.AudioChannels);
                 ShowOnProgram(request.Scene.Id, scene);
+                EnsureReplayBufferRunning(request.VideoBitrateKbps, request.AudioBitrateKbps);
                 sessions = CreateStreamingSessions(request);
             }
             catch (Exception exception)
@@ -1565,6 +1605,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
                 ReleaseRecordingSessionCore(session);
             foreach (var session in streams)
                 ReleaseStreamingSessionCore(session);
+            ReleaseReplayBuffer();
             DisposeAllPreviewSessions();
 
             foreach (var sceneSources in _sources.Values)
@@ -1641,6 +1682,8 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
             next.Set(shown);
             using var nextSource = next.Source;
             Obs.SetOutputSource(0, nextSource);
+            // The buffer records what channel 0 shows, whatever transition carries it.
+            _replayBuffer?.View.SetSource(0, nextSource);
         }
         catch
         {
@@ -1690,6 +1733,7 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
 
     private void ReleaseProgramTransition()
     {
+        ReleaseReplayBuffer();
         try
         {
             if (_initialized) Obs.SetOutputSource(0, null);
@@ -1707,6 +1751,346 @@ internal sealed class LibObsSceneRuntime : ISceneRuntime, ISourceRuntime, IRecor
         }
         catch
         {
+        }
+    }
+
+    public bool IsReplayBufferActive
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _replayBuffer?.IsActive == true;
+            }
+        }
+    }
+
+    public async Task<ReplayClipResult> SaveReplayClipAsync(CancellationToken cancellationToken)
+    {
+        var completion = new TaskCompletionSource<ReplayClipResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (!IsAvailable) return ReplayClipResult.Unavailable(UnavailableMessageForOperation());
+            var buffer = _replayBuffer;
+            if (buffer == null || buffer.Ended)
+                return ReplayClipResult.Failure(
+                    "Le replay n'est disponible que pendant un live ou un enregistrement de la scène active.");
+            if (!buffer.HasStarted)
+                return ReplayClipResult.Failure("Le replay démarre. Réessayez dans un instant.");
+
+            if (buffer.InFlight != null)
+            {
+                buffer.Queued.Add(completion);
+            }
+            else
+            {
+                var failure = StartReplayClipSave(buffer, [completion]);
+                if (failure != null) return failure;
+            }
+        }
+
+        try
+        {
+            return await completion.Task.WaitAsync(ReplayClipSaveTimeout, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            AbandonReplayClipSave(completion, giveUpOnFile: true);
+            return ReplayClipResult.Failure("Le clip n'a pas été enregistré à temps. Réessayez.");
+        }
+        catch (OperationCanceledException)
+        {
+            AbandonReplayClipSave(completion, giveUpOnFile: false);
+            throw;
+        }
+    }
+
+    // Under _gate, with no save in flight. Returns why libobs refused the save, or null once it
+    // writes the clip.
+    private static ReplayClipResult? StartReplayClipSave(
+        ReplayBufferSession buffer,
+        IEnumerable<TaskCompletionSource<ReplayClipResult>> waiters)
+    {
+        try
+        {
+            Directory.CreateDirectory(buffer.Directory);
+            var path = ReplayClipPath.Create(buffer.Directory, DateTime.Now, buffer.IssuedPaths);
+            // libobs expands this name when it writes the clip, and overwrites a file of the same
+            // name: each save gets its own.
+            using var settings = new ObsData();
+            settings.SetString("format", Path.GetFileNameWithoutExtension(path));
+            buffer.Output.Update(settings);
+            if (!buffer.Output.TrySaveReplay())
+                return ReplayClipResult.Failure("Le replay est en pause : le clip n'a pas pu être enregistré.");
+
+            buffer.IssuedPaths.Add(path);
+            buffer.InFlight = new ReplayClipSave(path, waiters);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return ReplayClipResult.Failure($"Le dossier des replays n'est pas accessible : {exception.Message}");
+        }
+        catch (Exception exception)
+        {
+            return ReplayClipResult.Failure($"Enregistrement du clip impossible : {exception.Message}");
+        }
+    }
+
+    // Under _gate, once the save in flight is over: the saves queued behind it go into one clip.
+    private static void StartQueuedReplayClipSave(ReplayBufferSession buffer)
+    {
+        if (buffer.InFlight != null || buffer.Queued.Count == 0) return;
+        List<TaskCompletionSource<ReplayClipResult>> waiters = [.. buffer.Queued];
+        buffer.Queued.Clear();
+        var failure = StartReplayClipSave(buffer, waiters);
+        if (failure == null) return;
+        foreach (var waiter in waiters)
+            waiter.TrySetResult(failure);
+    }
+
+    // A caller that stops waiting. A timed-out save in flight is given up so that the next ones
+    // can go: libobs never wrote it.
+    private void AbandonReplayClipSave(TaskCompletionSource<ReplayClipResult> completion, bool giveUpOnFile)
+    {
+        lock (_gate)
+        {
+            var buffer = _replayBuffer;
+            if (buffer == null) return;
+            if (buffer.Queued.Remove(completion)) return;
+
+            var save = buffer.InFlight;
+            if (save == null || !save.Waiters.Remove(completion) || !giveUpOnFile) return;
+            buffer.InFlight = null;
+            foreach (var waiter in save.Waiters)
+                waiter.TrySetResult(ReplayClipResult.Failure("Le clip n'a pas été enregistré à temps. Réessayez."));
+            StartQueuedReplayClipSave(buffer);
+        }
+    }
+
+    // Under _gate, once the program channel shows its scene. A buffer that cannot start leaves
+    // the live or the recording running: only the replays are lost, and the reason is reported.
+    private void EnsureReplayBufferRunning(int videoBitrateKbps, int audioBitrateKbps)
+    {
+        if (_replayBuffer != null || _programTransition == null) return;
+
+        ObsView? view = null;
+        ObsEncoder? videoEncoder = null;
+        ObsEncoder? audioEncoder = null;
+        ObsOutput? output = null;
+        try
+        {
+            var settings = _settingsService?.Load() ?? new ApplicationSettings();
+            var directory = ReplayClipPath.ResolveDirectory(settings.OutputPath);
+
+            // Channel 0 only: the replays aired on the other channels never end up in a clip.
+            view = ObsView.Create();
+            using (var programSource = _programTransition.Source)
+                view.SetSource(0, programSource);
+            var video = view.Add(Obs.VideoInfo
+                ?? throw new InvalidOperationException("La vidéo LibObs n'est pas active."));
+
+            // Encoders of its own: pausing a recording pauses its encoders, not these ones.
+            using var videoSettings = new ObsData();
+            videoSettings.SetString(ObsKnownSettings.Encoder.RateControl, "CBR");
+            videoSettings.SetInt(ObsKnownSettings.Encoder.Bitrate, videoBitrateKbps);
+            // A clip starts on a keyframe: one per second keeps it close to the buffer duration.
+            videoSettings.SetInt(ObsKnownSettings.Encoder.KeyframeIntervalSeconds, 1);
+            videoSettings.SetString(ObsKnownSettings.Encoder.Preset, "veryfast");
+            videoEncoder = ObsEncoder.CreateVideo(ObsKnownIds.Encoders.X264, "castor-replay-video", videoSettings);
+            videoEncoder.SetVideo(video);
+
+            using var audioSettings = new ObsData();
+            audioSettings.SetInt(ObsKnownSettings.Encoder.Bitrate, audioBitrateKbps);
+            audioEncoder = ObsEncoder.CreateAudio(ObsKnownIds.Encoders.FfmpegAac, "castor-replay-audio", settings: audioSettings);
+            audioEncoder.AttachToAudio();
+
+            output = ObsOutput.CreateReplayBuffer("castor-replay-buffer", new ObsReplayBufferSettings
+            {
+                Directory = directory,
+                FilenameFormat = "Castor_Replay",
+                Extension = ReplayClipPath.Extension,
+                AllowSpaces = false,
+                MaxDuration = TimeSpan.FromSeconds(Math.Clamp(settings.ReplayBufferSeconds, 1, MaxReplayBufferSeconds)),
+                MaxSizeMegabytes = ReplayBufferMaxSizeMegabytes
+            });
+            output.SetVideoEncoder(videoEncoder);
+            output.SetAudioEncoder(audioEncoder);
+
+            var buffer = new ReplayBufferSession
+            {
+                Output = output,
+                View = view,
+                VideoEncoder = videoEncoder,
+                AudioEncoder = audioEncoder,
+                Directory = directory
+            };
+            buffer.StateHandler = (_, args) => OnReplayBufferStateChanged(buffer, args);
+            buffer.SavedHandler = (_, args) => OnReplayClipSaved(buffer, args);
+            output.StateChanged += buffer.StateHandler;
+            output.ReplaySaved += buffer.SavedHandler;
+            _replayBuffer = buffer;
+            output.Start();
+        }
+        catch (Exception exception)
+        {
+            if (_replayBuffer != null) ReleaseReplayBuffer(notify: false);
+            else ReleaseReplayParts(output, videoEncoder, audioEncoder, view);
+            AppLog.Error("Replay buffer start failed", exception);
+            RaiseReplayBufferStateLater(new ReplayBufferStateChangedEventArgs(false,
+                $"Le replay n'a pas pu démarrer : {exception.Message}"));
+        }
+    }
+
+    // Under _gate, when the program channel goes: the buffer goes with the last output on it.
+    private void ReleaseReplayBuffer(string message = "", bool notify = true)
+    {
+        var buffer = _replayBuffer;
+        if (buffer == null) return;
+        _replayBuffer = null;
+        buffer.Ended = true;
+        if (buffer.StateHandler != null) buffer.Output.StateChanged -= buffer.StateHandler;
+        if (buffer.SavedHandler != null) buffer.Output.ReplaySaved -= buffer.SavedHandler;
+        try
+        {
+            // Nothing to flush: the buffer only holds packets in memory.
+            buffer.Output.ForceStop();
+        }
+        catch
+        {
+        }
+
+        // Destroying the output waits for a clip being written: past this point, a clip file on
+        // disk is complete.
+        ReleaseReplayParts(buffer.Output, buffer.VideoEncoder, buffer.AudioEncoder, buffer.View);
+        var savedPaths = SettlePendingClips(buffer);
+        if (buffer.HasStarted) AppLog.Info("Replay buffer stopped");
+
+        if (notify && (buffer.HasStarted || message.Length > 0))
+            RaiseReplayBufferStateLater(new ReplayBufferStateChangedEventArgs(false, message));
+        foreach (var path in savedPaths)
+            RaiseReplayClipSavedLater(new ReplayClipSavedEventArgs(path));
+    }
+
+    // Teardown order documented by LibObs: output, encoders, then the view's video mix.
+    private static void ReleaseReplayParts(ObsOutput? output, ObsEncoder? videoEncoder, ObsEncoder? audioEncoder, ObsView? view)
+    {
+        DisposeQuietly(output);
+        DisposeQuietly(audioEncoder);
+        DisposeQuietly(videoEncoder);
+        DisposeQuietly(view);
+    }
+
+    // The buffer is gone: the save in flight succeeds if libobs wrote its file, the queued ones
+    // fail. Returns the clip file written, whose "clip saved" signal was lost with the output.
+    private static List<string> SettlePendingClips(ReplayBufferSession buffer)
+    {
+        var savedPaths = new List<string>();
+        List<TaskCompletionSource<ReplayClipResult>> lost = [.. buffer.Queued];
+        buffer.Queued.Clear();
+        if (buffer.InFlight is { } save)
+        {
+            buffer.InFlight = null;
+            if (File.Exists(save.Path))
+            {
+                savedPaths.Add(save.Path);
+                foreach (var waiter in save.Waiters)
+                    waiter.TrySetResult(ReplayClipResult.Success(save.Path));
+            }
+            else
+            {
+                lost.AddRange(save.Waiters);
+            }
+        }
+
+        if (lost.Count == 0) return savedPaths;
+        var stopped = ReplayClipResult.Failure("Le replay s'est arrêté avant l'enregistrement du clip.");
+        foreach (var waiter in lost)
+            waiter.TrySetResult(stopped);
+        return savedPaths;
+    }
+
+    private void OnReplayBufferStateChanged(ReplayBufferSession buffer, ObsOutputStateChangedEventArgs args)
+    {
+        lock (_gate)
+        {
+            if (!ReferenceEquals(_replayBuffer, buffer) || buffer.Ended) return;
+
+            if (args.State == ObsOutputState.Started)
+            {
+                buffer.HasStarted = true;
+            }
+            else if (args.State == ObsOutputState.Stopped)
+            {
+                // Only its release stops the buffer: anything else is an encoder or muxer failure.
+                // The outputs on the program go on without replays.
+                buffer.Ended = true;
+                LogOutputState("Replay buffer", args, unexpectedlyStopped: true);
+                var message = string.IsNullOrWhiteSpace(args.Error)
+                    ? "Le replay s'est arrêté de lui-même, sans que LibObs en donne la raison."
+                    : $"Le replay s'est arrêté : {args.Error}";
+                _ = ReleaseStoppedReplayBufferAsync(buffer, message);
+                return;
+            }
+            else
+            {
+                return;
+            }
+        }
+
+        LogOutputState("Replay buffer", args, unexpectedlyStopped: false);
+        ReplayBufferStateChanged?.Invoke(this, new ReplayBufferStateChangedEventArgs(true));
+    }
+
+    private async Task ReleaseStoppedReplayBufferAsync(ReplayBufferSession buffer, string message)
+    {
+        // Same as recordings: the stop signal may come before the output's stop callback ends.
+        await Task.Delay(100);
+        lock (_gate)
+        {
+            if (ReferenceEquals(_replayBuffer, buffer)) ReleaseReplayBuffer(message);
+        }
+    }
+
+    private void OnReplayClipSaved(ReplayBufferSession buffer, ObsReplaySavedEventArgs args)
+    {
+        ReplayClipSave save;
+        lock (_gate)
+        {
+            // A released buffer settled its saves itself; a timed-out one was given up.
+            if (!ReferenceEquals(_replayBuffer, buffer) || buffer.InFlight == null) return;
+            // One save at a time: this signal is the one in flight, whose path is known.
+            save = buffer.InFlight;
+            buffer.InFlight = null;
+            StartQueuedReplayClipSave(buffer);
+        }
+
+        AppLog.Info($"Replay clip saved: {save.Path}");
+        // libobs reports no path when the next clip is already being written, which one save
+        // at a time rules out; another path would mean it did not use the name it was given.
+        if (args.Path != null && !ReplayClipPath.IsSame(args.Path, save.Path))
+            AppLog.Warning($"Replay clip written to {args.Path} instead of {save.Path}");
+        foreach (var waiter in save.Waiters)
+            waiter.TrySetResult(ReplayClipResult.Success(save.Path));
+        ReplayClipSaved?.Invoke(this, new ReplayClipSavedEventArgs(save.Path));
+    }
+
+    // From under _gate: the handlers run on their own, like the libobs signals.
+    private void RaiseReplayBufferStateLater(ReplayBufferStateChangedEventArgs args) =>
+        _ = Task.Run(() => RaiseQuietly(() => ReplayBufferStateChanged?.Invoke(this, args)));
+
+    private void RaiseReplayClipSavedLater(ReplayClipSavedEventArgs args) =>
+        _ = Task.Run(() => RaiseQuietly(() => ReplayClipSaved?.Invoke(this, args)));
+
+    private static void RaiseQuietly(Action raise)
+    {
+        try
+        {
+            raise();
+        }
+        catch (Exception exception)
+        {
+            AppLog.Error("Replay event handler failed", exception);
         }
     }
 
